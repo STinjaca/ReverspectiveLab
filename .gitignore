@@ -10,3 +10,6 @@ build/
 # Swift Package Manager (swift test)
 .build/
 .swiftpm/
+
+# Esquemas compartidos de Xcode: se quedan locales
+xcshareddata/
