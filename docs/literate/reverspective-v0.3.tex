@@ -745,4 +745,399 @@ orbitado $10^\circ$ alrededor de P). Viven en
 \end{itemize}
 \end{comprobar}
 
+% ======================================================================
+\chapter{La matemática de la inversión: distancia y \texorpdfstring{$1/z$}{1/z}}
+\label{cap:matematica}
+
+Este capítulo no tiene código. Explica por qué la inversión de v0.2 dobla las
+paredes y por qué la de v0.3 no, de dónde sale la punta de la pirámide y por
+qué el peligro está en lo cercano. El capítulo siguiente muestra el código.
+
+\section{Notación}
+
+\begin{itemize}
+  \item C es la cámara de las fotos; $\mathbf{a}$ es su dirección de vista
+    (``adelante''), unitaria.
+  \item Cada píxel tiene un rayo unitario $\mathbf{r}$ que sale de C.
+  \item \termino{distancia-radial}{Distancia radial} $d$: cuánto hay de C al punto
+    visible \emph{a lo largo del rayo}. Es lo que guarda la foto de distancia.
+  \item \termino{profundidad}{Profundidad} $z$: cuánto hay de C al punto
+    \emph{a lo largo del eje de C}. Es la proyección de la distancia sobre
+    el eje:
+    \[ z = d \cdot (\mathbf{r}\cdot\mathbf{a}) = d\cos\alpha, \]
+    con $\alpha$ el ángulo entre el rayo y el eje. En el centro de la imagen
+    $z = d$; en las esquinas, $z$ es hasta un 14\,\% menor que $d$ (con un
+    FOV de $45^\circ$).
+  \item $w = 1/z$, el inverso de la profundidad.
+\end{itemize}
+
+Las dos inversiones mueven cada punto \textbf{sobre su propio rayo}: solo
+cambian qué tan lejos queda. Por eso desde C la pieza siempre se ve igual
+que la escena. Lo que cambia es \emph{qué variable} se voltea alrededor del
+pivote:
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Espacio & Variable & Global con $s = 1$ \\
+\midrule
+Distancia (v0.2) & $d$ & $d' = 2D - d$ \\
+$1/z$ (v0.3) & $w = 1/z$ & $w' = 2W - w$, es decir, $\dfrac{1}{z'} = \dfrac{2}{D} - \dfrac{1}{z}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+donde $D$ es la mediana (de $d$ o de $z$, según el espacio) y $W = 1/D$.
+
+\section{Un ejemplo pequeño: la distancia dobla una pared}
+
+Basta un corte en 2D. C en el origen mirando hacia $+z$ (para no cargar
+signos), y una pared recta, la línea $X = 1$, vista en tres puntos:
+$z = 3$, $4$ y $6$. Pivote $D = 4$, global, $s = 1$.
+
+\textbf{En distancia.} Cada punto está a $d = \sqrt{1 + z^2}$ de C. Se
+invierte $d' = 8 - d$ y el punto se pone a esa distancia sobre su rayo:
+
+\begin{center}
+\begin{tabular}{rrrr}
+\toprule
+punto & $d$ & $d' = 8 - d$ & punto invertido $(X', z')$ \\
+\midrule
+$(1, 3)$ & 3.162 & 4.838 & $(1.530,\ 4.589)$ \\
+$(1, 4)$ & 4.123 & 3.877 & $(0.940,\ 3.761)$ \\
+$(1, 6)$ & 6.083 & 1.917 & $(0.315,\ 1.891)$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+La pendiente entre el primero y el segundo es 1.405; entre el segundo y el
+tercero, 2.992. Los tres puntos \textbf{no} están en una línea: la pared salió
+curva. Es lo que se ve en la figura de la pieza orbitada en el espacio
+distancia (capítulo~\ref{cap:pasillo}).
+
+\textbf{En $1/z$.} Se invierte $w' = 2/4 - 1/z$ y el punto se pone a la
+profundidad $z' = 1/w'$ sobre su rayo. Moverse sobre el rayo escala $X$ igual
+que $z$: $X' = X\cdot z'/z$.
+
+\begin{center}
+\begin{tabular}{rrrrr}
+\toprule
+punto & $w = 1/z$ & $w' = 0.5 - w$ & $z' = 1/w'$ & punto invertido $(X', z')$ \\
+\midrule
+$(1, 3)$ & 0.3333 & 0.1667 & 6 & $(2,\ 6)$ \\
+$(1, 4)$ & 0.25 & 0.25 & 4 & $(1,\ 4)$ \\
+$(1, 6)$ & 0.1667 & 0.3333 & 3 & $(0.5,\ 3)$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Las dos pendientes valen 2: los tres puntos están en la recta $z' = 2X' + 2$.
+La pared sigue siendo recta, ahora inclinada hacia el otro lado. Y el punto
+del pivote ($z = 4$) no se movió.
+
+\section{Por qué \texorpdfstring{$1/z$}{1/z} conserva los planos}
+
+El argumento completo tiene cuatro pasos. Se trabaja en las coordenadas de
+C: $X$ a la derecha, $Y$ arriba y $Z$ hacia adelante, y se llama
+$t = \tan(\text{fov}/2)$.
+
+\begin{enumerate}
+  \item \textbf{Un píxel y su profundidad dan el punto.} El píxel con NDC
+    $(x, y)$ mira en la dirección $(x t,\ y t,\ 1)$ (sin normalizar: su
+    componente $Z$ vale 1). El punto de ese píxel a profundidad $z$ es
+    \[ P = z\,(x t,\ y t,\ 1). \]
+  \item \textbf{La ecuación del plano, dividida por $z$.} Un plano que no pasa
+    por C es $n_1 X + n_2 Y + n_3 Z = c$ con $c \neq 0$. Se reemplaza $P$:
+    \[ z\,(n_1 t\,x + n_2 t\,y + n_3) = c
+       \quad\Longrightarrow\quad
+       \frac{1}{z} = \frac{n_1 t}{c}\,x + \frac{n_2 t}{c}\,y + \frac{n_3}{c}. \]
+    Sobre un plano, $w = 1/z$ es una función \textbf{afín} de las
+    coordenadas del píxel: $w = \alpha x + \beta y + \gamma$. (Afín = lineal
+    más una constante.)
+  \item \textbf{La inversión es afín en $w$.} Dentro de un objeto, la fórmula
+    general es
+    \[ w' = \underbrace{\bigl[W + (W - w_b)\,s_\text{orden}\bigr] + w_b\,s_\text{relieve}}_{A}
+            \;-\; s_\text{relieve}\, w \;=\; A - s_\text{relieve}\,w, \]
+    con $A$ y $s_\text{relieve}$ iguales para todos los píxeles del objeto.
+    Una función afín de otra función afín es afín:
+    $w' = \alpha' x + \beta' y + \gamma'$.
+  \item \textbf{Volver: un $w'$ afín es un plano.} Si $1/z' = \alpha' x + \beta' y + \gamma'$,
+    el punto invertido $P' = z'(x t, y t, 1)$ cumple, multiplicando por $z'$,
+    \[ \frac{\alpha'}{t} X' + \frac{\beta'}{t} Y' + \gamma' Z' = 1, \]
+    que es la ecuación de un plano.
+\end{enumerate}
+
+En distancia el paso 3 falla: $d = z\sqrt{1 + t^2(x^2 + y^2)}$ lleva una raíz
+que depende del píxel, así que $1/d$ no es afín en $(x, y)$ y $d' = 2D - d$
+tampoco da un $1/z'$ afín. Por eso la pared se dobla, más cuanto más lejos
+del centro de la imagen (donde la raíz cambia más).
+
+Ojo: el argumento vale \emph{dentro de un objeto}. Dos objetos con pivotes
+distintos tienen $A$ distintos: cada uno sigue plano, pero pueden separarse.
+
+\section{El infinito termina en \texorpdfstring{$D/2$}{D/2}; lo peligroso es lo cercano}
+\label{sec:cerca-peligroso}
+
+Con global y $s = 1$, $\dfrac{1}{z'} = \dfrac{2}{D} - \dfrac{1}{z}$.
+
+\begin{itemize}
+  \item \textbf{Lo lejano es seguro.} Si $z \to \infty$, $1/z \to 0$ y
+    $z' \to D/2$. El fondo de un pasillo infinito queda a media distancia del
+    pivote: es la \textbf{punta de la pirámide}. Nada de lo lejano se va al
+    infinito.
+  \item \textbf{Lo cercano es peligroso.} Si $z \to D/2$, $1/z' \to 0$ y
+    $z' \to \infty$. Si $z < D/2$, $1/z' < 0$: el punto quedaría
+    \emph{detrás} de C. Con un $s$ cualquiera,
+    $w' = (1+s)W - s\,w \le 0$ cuando $w \ge (1+s)W/s$, es decir, cuando
+    $z \le \dfrac{s}{1+s}\,D$.
+  \item \textbf{Es una involución.} La relación $\frac{1}{z} + \frac{1}{z'} = \frac{2}{D}$
+    es simétrica: invertir dos veces devuelve el original. Lo que va de $D$
+    a $\infty$ se manda a $[D/2, D]$, y lo que va de $D/2$ a $D$ se manda a
+    $[D, \infty)$.
+\end{itemize}
+
+Es al revés que en distancia: allí $d' = (1+s)D - s\,d \le 0$ cuando
+$d \ge (1+s)D/s$, y el peligro es \emph{lo lejano}. Por eso el recorte de v0.3
+mira el otro lado (capítulo~\ref{cap:r14}).
+
+\section{De dónde sale la restricción del pasillo}
+
+Si lo más cercano que se ve del pasillo estuviera a menos de $D/2$, una parte
+de la pieza se iría al infinito. Por eso el diseño pide
+$z_{\min} > D/2$, con margen: $z_{\min} > 0.6\,D$.
+
+El margen no es capricho. El código no deja que nada pase de
+$z_\text{máx} = 15$~m (recorte de la sección~\ref{sec:recorte-z}), así que el
+límite real es $1/z' \ge 1/15$, es decir,
+\[ z \ge \frac{1}{2/D - 1/15}. \]
+En el pasillo ($D = 4.092$) eso es $z \ge 2.369 = 0.579\,D$. El pasillo
+empieza a verse en $z_{\min} = 2.900 = 0.709\,D$: por encima de los dos
+límites, y por eso tiene 0\,\% de recortados.
+
+\section{Tres estrategias, dos espacios}
+
+La fórmula general de R7 es la misma en los dos espacios; solo cambia la
+variable:
+
+\[ v' = \bigl[V + (V - v_b)\,s_\text{orden}\bigr] + (v_b - v)\,s_\text{relieve},
+   \qquad v = d \text{ (distancia) o } v = 1/z \ (1/z). \]
+
+\begin{center}
+\begin{tabularx}{\linewidth}{l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X}
+\toprule
+ & Distancia ($v = d$) & $1/z$ ($v = w$) \\
+\midrule
+Pivotes & $D$ = mediana de $d$; $d_b$ = mediana de $d$ del objeto &
+  $W = 1/\text{mediana}(z)$; $w_b = 1/\text{mediana}(z \text{ del objeto})$ \\
+Global ($s_\text{orden} = s$) & $d' = D + (D-d)s$ & $w' = W + (W-w)s$ \\
+Por objeto ($s_\text{orden} = -1$) & $d' = d_b + (d_b - d)s$ & $w' = w_b + (w_b - w)s$ \\
+Híbrida & entre las dos & entre las dos \\
+Planos & se doblan & siguen planos (dentro de cada objeto) \\
+Peligro & lo lejano ($d' \le 0$) & lo cercano ($w' \le 0$) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Un detalle útil: como $1/z$ es monótona, la mediana de $w$ es exactamente
+$1/\text{mediana}(z)$. El pivote $W$ es ``el $w$ del píxel del medio'', igual
+que $D$ en distancia.
+
+En el pasillo las tres estrategias dan lo mismo: hay un solo objeto, así que
+su pivote es el global y $w_b = W$. Las estrategias se van a poder comparar
+cuando haya objetos dentro del pasillo (pendiente, capítulo~\ref{cap:pendientes}).
+
+% ======================================================================
+\chapter{R14 — Inversión por \texorpdfstring{$1/z$}{1/z} en el código}
+\label{cap:r14}
+
+\section{La idea}
+
+Agregar un segundo espacio sin tocar el primero: la distancia sigue siendo el
+valor por defecto y hace exactamente lo de v0.2. El espacio $1/z$ reutiliza
+la fórmula general y las medianas; lo nuevo es pasar de $d$ a $z$ y de vuelta,
+y recortar del lado correcto.
+
+\begin{conceptos}
+  \concepto{enum-rawvalue-ui}{Un \codigo{enum} que es también la interfaz}
+    \codigo{EspacioInversion: String, CaseIterable} da, con el valor crudo,
+    el texto de cada opción (``Distancia'', ``1/z'') y, con
+    \codigo{allCases}, la lista para el selector del panel. El mismo patrón
+    que \codigo{Estrategia} desde v0.2.
+  \concepto{simd-dot}{\codigo{simd\_dot(a, b)}} El producto punto de dos
+    vectores de \codigo{simd}. Con dos vectores unitarios es el coseno del
+    ángulo entre ellos: \codigo{simd\_dot(r, adelante)} es el
+    $\cos\alpha$ que pasa de $d$ a $z$.
+  \concepto{tupla-nombrada}{Tuplas con nombre como resultado}
+    \codigo{-> (z: Float, recortado: Bool)} devuelve dos valores sin
+    declarar un \codigo{struct}. Quien llama escribe \codigo{r.z} y
+    \codigo{r.recortado}. Es como un \codigo{Pair} de Kotlin, pero con
+    nombres.
+\end{conceptos}
+
+\section{El espacio y los pivotes}
+
+\fragmento{espacio-inversion}
+
+\codigo{ParametrosInversion} gana un campo \codigo{espacio}, con
+\codigo{.distancia} por defecto. Como \codigo{ParametrosInversion} es
+\codigo{Equatable} y el \codigo{Renderer} compara los parámetros en cada
+frame (v0.2, R5), cambiar el espacio en el panel marca la pieza como sucia
+sin escribir nada más: es otro campo que puede cambiar.
+
+Los pivotes de los dos espacios se calculan una vez, juntos. El
+\codigo{struct Pivotes} de v0.2 no sabe si sus valores son distancias o
+profundidades: es ``las medianas de una magnitud por píxel''. Por eso se
+reutiliza tal cual para $z$:
+
+\fragmento{pivotes-espacio}
+
+\section{La fórmula, reutilizada}
+
+La fórmula general de R7 no cambió. Su comentario ahora dice que sirve para
+cualquier variable:
+
+\fragmento{formula-general}
+
+\section{Invertir en \texorpdfstring{$1/z$}{1/z} y recortar lo cercano}
+\label{sec:recorte-z}
+
+Primero, el límite lejano. Es una constante con su porqué:
+
+\fragmento{z-maxima}
+
+Y la inversión en $1/z$. Línea por línea:
+
+\fragmento{invertir-profundidad}
+
+\begin{itemize}
+  \item \codigo{W}, \codigo{wb}, \codigo{w}: los tres valores pasados a $1/z$.
+  \item \codigo{distanciaInvertida(d: w, pivoteGlobal: W, pivoteObjeto: wb, …)}:
+    la misma fórmula, con $w$ en vez de $d$. El nombre de los parámetros dice
+    ``d'' porque nació en v0.2; el comentario de la fórmula aclara que no
+    importa qué variable sea.
+  \item \codigo{wMin = 1 / zMaxima}: si $w'$ queda por debajo, el punto
+    quedaría más lejos que 15~m, o en el infinito ($w' = 0$), o detrás de C
+    ($w' < 0$). Los tres casos se resuelven igual: se fija en $z_\text{máx}$
+    y se cuenta como recortado. Es el lado peligroso (lo cercano de la
+    escena).
+  \item \codigo{wMax = 1 / dMinima}: el otro extremo, $z' \ge 0.05\,D$, por
+    simetría con v0.2. Con global y $s=1$ no se alcanza (lo más cerca que
+    queda algo es $D/2$), pero sí podría con la híbrida o por objeto.
+  \item \codigo{return (1 / nueva, false)}: de vuelta a profundidad.
+\end{itemize}
+
+Por último, la función que usa la geometría. Siempre devuelve una
+\emph{distancia radial}, para que el vértice siga en
+$\mathbf{p}' = C + \mathbf{r}\,d'$: así la autoprueba ``pieza desde C'' sigue
+valiendo en los dos espacios.
+
+\fragmento{invertir}
+
+\section{La geometría recibe la dirección de C}
+
+\codigo{GeometriaPieza.calcular} necesita, por píxel, el coseno entre el rayo
+y el eje de C. Recibe \codigo{adelante} y lo calcula en el loop; el resto es
+igual que en v0.2:
+
+\fragmento{geometria-calcular}
+
+\codigo{Paredes.calcular} no cambió. Sigue mirando el salto relativo de $d'$
+entre vértices vecinos: un salto grande de $d'$ en el mismo rayo es un salto
+grande de $z'$ (los dos difieren solo en el coseno, casi igual entre píxeles
+vecinos), así que el umbral $\tau$ sirve en los dos espacios.
+
+\section{El panel}
+
+En la sección ``Inversión'' hay un selector segmentado ``Espacio: Distancia /
+1/z'' conectado a \codigo{\$estado.parametros.espacio}. Los pivotes que
+muestra ``Datos'' son los del espacio elegido; en $1/z$ dicen ``(z)'' porque
+son medianas de profundidad. El punto P alrededor del cual se orbita sigue
+usando el pivote en distancia, en los dos espacios: así P y $\theta$ no saltan
+al cambiar de espacio.
+
+\section{Las pruebas}
+
+La más importante compara los dos espacios sobre el mismo plano inclinado.
+Cuatro píxeles, global, $s = 1$; el triple producto normalizado mide qué tanto
+se salen los cuatro puntos de un plano (0 = coplanares):
+
+\fragmento{prueba-coplanar}
+
+Medido: $1.7\times10^{-7}$ en $1/z$ (ruido de \codigo{Float}) contra $0.20$ en
+distancia. La segunda prueba está escrita como afirmación positiva (``no son
+coplanares''), así que pasa.
+
+El infinito termina en $D/2$:
+
+\fragmento{prueba-infinito}
+
+Y lo cercano se recorta del lado correcto:
+
+\fragmento{prueba-recorte-z}
+
+Además: $s = 0$ aplana todo en el pivote (global y por objeto), un punto en su
+pivote no se mueve (en las tres estrategias), la fórmula general reproduce las
+versiones global y por objeto en $w$, lo lejano no se recorta, y el resultado
+de \codigo{invertir} es coherente con la $z'$ invertida. En total
+\codigo{swift test} corre 40 pruebas.
+
+\section{Resultados}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{../img/pieza-1z-orbita-10.png}
+\caption{La pieza en el espacio $1/z$, misma pose que la figura del espacio
+distancia (\codigo{--vista pieza --orbita 10 --espacio 1/z}). Las caras son
+planas: una pirámide truncada con el fondo del pasillo en la punta.}
+\end{figure}
+
+Porcentajes medidos con $\tau = 0.08$ y $N = 1024$. No dependen de $\theta$:
+se calculan en la CPU a partir de $d'$, así que valen igual a $\theta = 10^\circ$.
+En la híbrida, $s_\text{orden} = 0.5$.
+
+\begin{center}
+\begin{tabular}{llrrr}
+\toprule
+Escena & Espacio / estrategia ($s = 1$) & \% paredes & \% recortados & $z'$ mín.–máx. \\
+\midrule
+Pasillo & Distancia, las tres & 0.000 & 0.000 & 3.19–5.10 \\
+Pasillo & $1/z$, las tres & 0.000 & 0.000 & 3.46–6.95 \\
+\midrule
+Prueba & Distancia, Global & 0.606 & 1.233 & 0.19–5.37 \\
+Prueba & Distancia, Por objeto & 0.651 & 2.555 & 0.19–5.85 \\
+Prueba & Distancia, Híbrida & 0.672 & 1.522 & 0.19–5.15 \\
+Prueba & $1/z$, Global & 0.069 & 0.000 & 2.69–14.51 \\
+Prueba & $1/z$, Por objeto & 0.163 & 0.000 & 2.18–6.39 \\
+Prueba & $1/z$, Híbrida & 0.163 & 0.000 & 2.54–11.01 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{itemize}
+  \item En el pasillo no hay paredes ni recortes en ningún caso: es un solo
+    objeto sin saltos de profundidad, y $z_{\min} = 0.709\,D$ está lejos del
+    límite. Las tres estrategias coinciden (un objeto: $w_b = W$).
+  \item La punta de la pirámide (el fondo, $z = 5$) queda en
+    $z' = 1/(2/4.092 - 1/5) = 3.46$; la boca (los bordes de la foto,
+    $z = 2.90$) queda en $z' = 6.95$.
+  \item En la escena de prueba, $1/z$ da muchas menos paredes y ningún recorte.
+    En distancia el recorte venía de lo lejano (el piso del fondo, $d$ hasta
+    9.8); en $1/z$ lo lejano es seguro. Lo más lejano queda en $z' = 14.51$,
+    justo bajo $z_\text{máx} = 15$: su $z_{\min}/D = 0.58$ está cerca del límite
+    de la sección anterior.
+\end{itemize}
+
+\begin{comprobar}
+\begin{itemize}
+  \item \textbf{\codigo{swift test}}: 40 pruebas en verde, incluidas las nueve
+    de \archivo{InversionProfundidadTests.swift}.
+  \item \textbf{Autoprueba}: $\checkmark$ 6/6 en las dos escenas. La pieza desde
+    C se compara en el espacio por defecto (distancia); en $1/z$ los vértices
+    siguen sobre sus rayos, así que desde C se ve igual (``Ir a C'' en la app).
+  \item \textbf{En la app}: pasillo, ``Pieza invertida'', orbitar $\pm10^\circ$
+    y cambiar ``Espacio'': en Distancia las paredes se curvan; en $1/z$ son
+    planas. El panel muestra 0.0\,\% de paredes y de recortados en los dos.
+\end{itemize}
+\end{comprobar}
+
 \end{document}
