@@ -16,6 +16,7 @@ enum EscenaPrueba {
 
     static func crear(device: MTLDevice) throws -> Escena {
         let allocator = MTKMeshBufferAllocator(device: device)
+        let texturas = Texturas(device: device)
 
         func aMetal(_ mdl: MDLMesh) throws -> MTKMesh {
             try VertexLayout.aMetal(mdl, device: device)
@@ -43,9 +44,12 @@ enum EscenaPrueba {
             ObjetoEscena(nombre: "cubo",   id: 2, malla: try aMetal(cubo),
                          modelo: traslacion([1.8, -0.5, -1]),   // apoyado en el piso, más atrás
                          color: [1.0, 0.0, 1.0, 1.0]),
+            // Baldosa de 2 m en un piso de 8 m: 4 repeticiones por lado.
             ObjetoEscena(nombre: "piso",   id: 3, malla: try aMetal(piso),
                          modelo: traslacion([0, -1, 0]),
-                         color: [1.0, 1.0, 1.0, 1.0]),
+                         color: [1.0, 1.0, 1.0, 1.0],
+                         textura: try texturas.textura(.baldosa),
+                         uvEscala: SIMD2(repeating: 8 / Textura.baldosa.ladoMetros)),
         ]
 
         // La foto es cuadrada (N×N), así que esta cámara siempre usa aspecto 1.
