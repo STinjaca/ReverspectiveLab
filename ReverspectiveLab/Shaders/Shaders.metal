@@ -8,10 +8,16 @@
 #include <metal_stdlib>
 using namespace metal;
 
+// lp> vertex-in
+/// Un vértice de la escena, armado por Metal según `VertexLayout.metal`.
+/// El número de `[[attribute(n)]]` es el índice del atributo en ese
+/// descriptor; así Metal sabe de qué offset del buffer sale cada campo.
 struct VertexIn {
     float3 position [[attribute(0)]];
     float3 normal [[attribute(1)]];
+    float2 uv [[attribute(2)]];     // coordenada de textura, de 0 a 1 en cada cara
 };
+// lp< vertex-in
 
 /// Uniforms por objeto (buffer 1). Renderer.swift los sube una vez por
 /// objeto en el loop de `draw(in:)`, así que son los mismos para todos los
@@ -41,6 +47,7 @@ struct VertexOut {
     float4 position [[position]];
     float3 worldPosition;
     float3 worldNormal;
+    float2 uv;          // también se interpola: cada píxel lee su punto de la textura
 };
 
 /// Vertex shader — una invocación por vértice, en paralelo.
@@ -66,6 +73,7 @@ vertex VertexOut vs_main(VertexIn in [[stage_in]],
     // Sin escalado no-uniforme en la escena, la 3x3 superior de modelMatrix
     // transforma normales correctamente sin necesitar la inversa-transpuesta.
     out.worldNormal = (uniforms.modelMatrix * float4(in.normal, 0.0)).xyz;
+    out.uv = in.uv;
     return out;
 }
 

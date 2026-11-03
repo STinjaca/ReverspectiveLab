@@ -18,8 +18,7 @@ enum EscenaPrueba {
         let allocator = MTKMeshBufferAllocator(device: device)
 
         func aMetal(_ mdl: MDLMesh) throws -> MTKMesh {
-            mdl.vertexDescriptor = VertexLayout.modelIO   // reordena los datos al formato común
-            return try MTKMesh(mesh: mdl, device: device)
+            try VertexLayout.aMetal(mdl, device: device)
         }
 
         // Esfera de radio 1. Ojo: en la esfera, extent es el RADIO
