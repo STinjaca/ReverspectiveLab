@@ -570,6 +570,31 @@ oscurecería las texturas al lado de los colores planos.
 
 ---
 
+## R13 — El pasillo y el catálogo de escenas (v0.3)
+
+**Qué se hizo**
+
+- `CatalogoEscenas` (`prueba`, `pasillo`): cómo se crea cada escena y qué
+  espera la autoprueba (`chequeosEsperados`). La autoprueba ya no tiene los
+  valores de la escena de prueba escritos adentro.
+- `EscenaPasillo`: cinco planos, un objeto (ID 1), cinco materiales,
+  normales hacia adentro. Sección 2.4 × 2.4 m, boca a 2 m y fondo a 5 m de
+  C. Medido: z_min = 2.900, D (mediana de z) = 4.092, z_min/D = 0.709,
+  0 píxeles de fondo vacío.
+- Por defecto arranca el pasillo; `--escena prueba` arranca la de v0.2.
+  Autoprueba 6/6 en las dos.
+- `--vista pieza` y `--orbita <grados>` dejan repetir las capturas.
+  Capturas en `docs/img/`.
+
+**Para pasar argumentos en Xcode:** Product → Scheme → Edit Scheme → Run →
+Arguments → "Arguments Passed On Launch" → `+` → `--escena prueba`. En la
+terminal: `open build/.../ReverspectiveLab.app --args --escena prueba`.
+
+**Dónde está explicado:** PDF, capítulo "R13 — El pasillo y el catálogo de
+escenas".
+
+---
+
 ## Desviaciones
 
 - **R4.5 compara solo el interior de la imagen.** Contando todos los píxeles
@@ -625,6 +650,14 @@ oscurecería las texturas al lado de los colores planos.
   que escapa esos caracteres para `listings`. La regla se mantiene: el
   código se cita del archivo real, nunca copiado a mano. De paso, cada
   listado muestra su archivo y sus líneas reales.
+- **R13.5: sin segundo esquema de Xcode.** `.gitignore` deja fuera
+  `xcshareddata/` (commit `e26fb3b`), así que un esquema compartido no
+  llegaría al repo. Se documentó cómo pasar `--escena prueba` (en la entrada
+  de R13, en el README y en el PDF).
+- **R13: argumentos `--vista` y `--orbita`**, no pedidos. Sirven para tomar
+  las capturas de R13.6 y R14.8 en la misma pose exacta; con gestos, la
+  ventana recibía eventos del trackpad y θ no quedaba donde se pedía (lo
+  mismo que pasó en R6).
 - **R11.6: una cuarta textura** (Square Tiles 03, para el techo del
   pasillo), además de las tres pedidas.
 
