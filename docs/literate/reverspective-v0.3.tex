@@ -19,6 +19,9 @@
 \usepackage[margin=2.6cm]{geometry}
 \usepackage{parskip}
 \usepackage{microtype}
+% Los nombres de código largos no se pueden partir: se deja estirar un poco
+% los espacios antes de que una línea se salga del margen.
+\setlength{\emergencystretch}{3em}
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{tabularx}
@@ -157,7 +160,52 @@ El código no aparece en el orden del archivo sino en el orden en que conviene
 leerlo: primero la idea, después el dato que la sostiene, después la función
 que la usa.
 
-% La ruta corta y la completa se terminan de escribir en R15.
+\section*{Si tienes 30 minutos}
+
+\begin{enumerate}
+  \item El capítulo~\ref{cap:pipeline} (una página): qué hace la app y qué
+    cambió en v0.3.
+  \item El capítulo~\ref{cap:matematica}, la matemática de los dos espacios.
+    Es lo nuevo de verdad en este release y lo que vas a tener que defender:
+    por qué la distancia dobla las paredes, por qué $1/z$ no, y por qué el
+    peligro está en lo cercano.
+  \item La sección de resultados del capítulo~\ref{cap:r14} (la tabla y las
+    capturas) y el capítulo~\ref{cap:pendientes}, lo que te queda por hacer.
+\end{enumerate}
+
+\section*{La ruta completa}
+
+En orden, de punta a punta. Cada capítulo de hito (R11 a R14) tiene la misma
+forma:
+
+\begin{itemize}
+  \item \textbf{La idea}, en palabras, antes de cualquier código.
+  \item \textbf{El código} citado del archivo real, con su archivo y sus
+    líneas arriba a la derecha y los números de línea del archivo a la
+    izquierda. Después de cada bloque, el porqué; en los bloques nuevos de
+    Swift o Metal, qué hace cada línea.
+  \item Recuadros \textbf{Conceptos nuevos}: cada término de Swift, Metal o
+    gráficos que aparece por primera vez, explicado en pocas líneas. El
+    glosario (capítulo~\ref{cap:glosario}) dice en qué página está cada uno.
+  \item \textbf{Cómo comprobarlo}: qué prueba o autoprueba lo verifica y qué
+    mirar en la app.
+\end{itemize}
+
+Lo que no tiene capítulo propio (R10, el orden del repo, y R15, este
+documento) está en el capítulo~\ref{cap:decisiones}, junto con todas las
+decisiones no obvias.
+
+\section*{Para volver a generar el PDF}
+
+\begin{center}
+\codigo{docs/literate/compilar.sh}
+\end{center}
+
+Saca los fragmentos del código (\archivo{docs/literate/fragmentos.swift}),
+corre XeLaTeX dos veces y deja \archivo{reverspective-v0.3.pdf} junto al
+script. El PDF no se commitea. Si cambias el código, vuelve a compilar y los
+listados se actualizan solos. Si borras una marca \codigo{// lp>} que el
+documento usa, la compilación falla diciendo cuál.
 
 % ======================================================================
 \chapter{El pipeline en una página}
@@ -202,6 +250,45 @@ una segunda forma de invertir.
     de color pegada. Al moverse, el relieve invertido hace que la escena
     parezca girar al revés: esa es la ilusión.
 \end{enumerate}
+
+\section*{Qué cambió en v0.3}
+
+\begin{center}
+\begin{tabularx}{\linewidth}{l>{\raggedright\arraybackslash}X l}
+\toprule
+Hito & Qué & Dónde \\
+\midrule
+R10 & Orden: desplazamiento con Shift, tabla de atajos, piso de prueba de vuelta & cap.~\ref{cap:decisiones} \\
+R11 & Texturas en la escena; la foto de color sale texturizada & cap.~\ref{cap:texturas} \\
+R12 & Objeto (lo que se invierte junto) separado de material (cómo se ve) & cap.~\ref{cap:objeto-material} \\
+R13 & Escena del pasillo, catálogo de escenas, \codigo{--escena prueba} & cap.~\ref{cap:pasillo} \\
+R14 & Segundo espacio de inversión, $1/z$, que conserva los planos & caps.~\ref{cap:matematica} y \ref{cap:r14} \\
+R15 & Este documento, README y bitácora & cap.~\ref{cap:decisiones} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section*{Mapa de archivos nuevos o cambiados}
+
+\begin{center}
+\begin{tabularx}{\linewidth}{l>{\raggedright\arraybackslash}X}
+\toprule
+Archivo & Qué tiene \\
+\midrule
+\archivo{Scene/VertexLayout.swift} & UV en el formato de vértices; \codigo{aMetal} \\
+\archivo{Scene/Texturas.swift} & Tabla de texturas y cargador \\
+\archivo{Scene/ObjetoEscena.swift} & \codigo{Material}, \codigo{Superficie}, \codigo{ObjetoEscena} \\
+\archivo{Scene/EscenaPasillo.swift} & El pasillo, con sus medidas y por qué \\
+\archivo{Scene/CatalogoEscenas.swift} & Las escenas y lo que espera la autoprueba \\
+\archivo{Rendering/DibujarObjetos.swift} & El único loop de dibujo de la escena \\
+\archivo{Shaders/Shaders.metal} & \codigo{Uniforms} con textura, sampler, \codigo{sombrear} \\
+\archivo{Core/Inversion.swift} & \codigo{EspacioInversion}, pivotes en $z$, \codigo{invertirProfundidad} \\
+\archivo{Core/GeometriaPieza.swift} & Recibe la dirección de C \\
+\archivo{Rendering/Autoprueba.swift} & Lee lo esperado del catálogo \\
+\archivo{Tests/.../InversionProfundidadTests.swift} & Las pruebas de $1/z$ \\
+\bottomrule
+\end{tabularx}
+\end{center}
 
 % ======================================================================
 \chapter{R11 — Texturas en la escena}
@@ -600,7 +687,9 @@ convertir texto en un caso del catálogo:
 \fragmento{catalogo}
 
 El \codigo{Renderer} solo cambia en dos líneas: elige la escena con
+\begin{center}
 \codigo{CatalogoEscenas.desdeArgumentos(ProcessInfo.processInfo.arguments)}
+\end{center}
 y le pasa a la autoprueba \codigo{eleccion.chequeosEsperados}.
 
 \section{La autoprueba lee lo que espera}
@@ -851,7 +940,7 @@ $t = \tan(\text{fov}/2)$.
     \[ z\,(n_1 t\,x + n_2 t\,y + n_3) = c
        \quad\Longrightarrow\quad
        \frac{1}{z} = \frac{n_1 t}{c}\,x + \frac{n_2 t}{c}\,y + \frac{n_3}{c}. \]
-    Sobre un plano, $w = 1/z$ es una función \textbf{afín} de las
+    Sobre un plano, $w = 1/z$ es una función \textbf{afín}\label{glos:afin} de las
     coordenadas del píxel: $w = \alpha x + \beta y + \gamma$. (Afín = lineal
     más una constante.)
   \item \textbf{La inversión es afín en $w$.} Dentro de un objeto, la fórmula
@@ -890,7 +979,7 @@ Con global y $s = 1$, $\dfrac{1}{z'} = \dfrac{2}{D} - \dfrac{1}{z}$.
     \emph{detrás} de C. Con un $s$ cualquiera,
     $w' = (1+s)W - s\,w \le 0$ cuando $w \ge (1+s)W/s$, es decir, cuando
     $z \le \dfrac{s}{1+s}\,D$.
-  \item \textbf{Es una involución.} La relación $\frac{1}{z} + \frac{1}{z'} = \frac{2}{D}$
+  \item \textbf{Es una involución.}\label{glos:involucion} La relación $\frac{1}{z} + \frac{1}{z'} = \frac{2}{D}$
     es simétrica: invertir dos veces devuelve el original. Lo que va de $D$
     a $\infty$ se manda a $[D/2, D]$, y lo que va de $D/2$ a $D$ se manda a
     $[D, \infty)$.
@@ -1129,18 +1218,184 @@ Prueba & $1/z$, Híbrida & 0.163 & 0.000 & 2.54–11.01 \\
 
 \begin{comprobar}
 \begin{itemize}
-  \item \textbf{\codigo{swift test}}: 40 pruebas en verde, incluidas las nueve
-    de \archivo{InversionProfundidadTests.swift}.
+  \item \textbf{\codigo{swift test}}: las 40 pruebas pasan, nueve de ellas
+    nuevas para el espacio $1/z$.
   \item \textbf{Autoprueba}: $\checkmark$ 7/7 en las dos escenas. El chequeo
     nuevo dibuja desde C la pieza invertida en $1/z$ y la compara con la foto
     de color: 0.00/255, igual que en distancia. Es el invariante de siempre
-    (cada vértice sigue en su rayo), ahora comprobado en los dos espacios:
-
-\fragmento{autoprueba-1z}
+    (cada vértice sigue en su rayo), ahora comprobado en los dos espacios
+    (el código está justo después de esta lista).
   \item \textbf{En la app}: pasillo, ``Pieza invertida'', orbitar $\pm10^\circ$
     y cambiar ``Espacio'': en Distancia las paredes se curvan; en $1/z$ son
     planas. El panel muestra 0.0\,\% de paredes y de recortados en los dos.
 \end{itemize}
 \end{comprobar}
+
+La autoprueba nueva, en el \codigo{Renderer} (solo en Debug):
+
+\fragmento{autoprueba-1z}
+
+% ======================================================================
+\chapter{Decisiones y desviaciones}
+\label{cap:decisiones}
+
+\section{R10: ordenar lo pendiente}
+
+Antes de empezar, \codigo{main} tenía trabajo sin commit: el desplazamiento
+de la cámara con Shift (\codigo{Camara.desplazar}, con prueba), la tabla de
+atajos (\codigo{MapaAtajos}), el piso de la escena de prueba comentado, un
+\archivo{Untitled.swift} y las notas de investigación en \archivo{docs/}.
+
+\begin{itemize}
+  \item El desplazamiento y la tabla de atajos se commitearon en
+    \codigo{feat/r10-orden}, en dos commits. Antes de moverlos quedó un
+    respaldo: \codigo{git stash list} muestra ``respaldo antes de R10''.
+  \item \textbf{El piso comentado}: no había commit ni mensaje que dijera por
+    qué, así que se reactivó (como pedía R10.3). El chequeo ``fila $N-1$ con
+    ID del piso'' estaba en $\times$ (0 de 1024) y volvió a $\checkmark$.
+  \item \textbf{\archivo{Untitled.swift}} no estaba vacío: tenía el encabezado de
+    plantilla de Xcode. Se borró igual. Como ya estaba en el índice de git,
+    entró sin querer en el primer commit de la rama (el de los requisitos) y
+    se borró en el siguiente. No se reescribió la historia para quitarlo.
+  \item \textbf{Las notas de investigación} (\archivo{docs/Reverspectivas
+    multiobjeto…}) se commitearon: el documento no decía qué hacer con ellas,
+    borrarlas perdía trabajo y dejarlas fuera no cumplía ``\codigo{main}
+    limpio''.
+\end{itemize}
+
+\section{Decisiones de diseño}
+
+\begin{description}
+  \item[sRGB apagado al cargar texturas.] Todo el pipeline trabaja en espacio
+    gamma: el drawable (\codigo{bgra8Unorm}) y la foto de color
+    (\codigo{rgba8Unorm}) no son sRGB, así que nadie vuelve a aplicar la curva
+    al escribir. Cargar los JPG como sRGB los oscurecería al lado de los
+    colores planos de v0.2. Pasar todo a lineal sería más correcto, pero
+    cambiaría todos los colores y las comparaciones con v0.2
+    (capítulo~\ref{cap:texturas}).
+  \item[Objeto contra material.] El ID es del objeto y es lo único que entra
+    en la inversión; el material es de cada superficie. El pasillo es un
+    objeto con cinco materiales, para que ``Por objeto'' no despegue las
+    paredes en las esquinas (capítulo~\ref{cap:objeto-material}).
+  \item[Medidas del pasillo.] Sección $2.4\times2.4$~m, boca a 2~m y fondo a
+    5~m de C. $z_{\min}$ lo fija la sección (2.90~m), no el largo; el largo
+    se eligió para que $z_{\min}/D = 0.709$ quede bien sobre 0.6 y el fondo
+    ocupe un tercio de la foto (capítulo~\ref{cap:pasillo}).
+  \item[$z_\text{máx}$ = 15~m.] El \emph{far plane} del visor es 20~m; 15 deja
+    5~m para alejar el visor detrás de C. Las escenas no llegan: el pasillo
+    queda en 6.95 y la de prueba en 14.51 (capítulo~\ref{cap:r14}).
+  \item[P usa el pivote en distancia en los dos espacios.] Así el centro de
+    la órbita y $\theta$ no saltan al cambiar de espacio.
+  \item[Una autoprueba más.] ``Pieza en $1/z$ desde C = foto de color''
+    comprueba el invariante central también en el espacio nuevo. La
+    autoprueba pasa de 6 a 7 chequeos.
+\end{description}
+
+\section{Desviaciones respecto a los requisitos}
+
+\begin{description}
+  \item[§5, cómo se citan los fragmentos.] Con XeLaTeX, \codigo{listings} no
+    maneja caracteres fuera de Latin-1 ($\theta$, $\to$, ·, −, \checkmark):
+    los saca en otro orden (``2$\theta$'' salía ``$\theta$2'') y hasta
+    escribe los de las líneas que se salta. Por eso
+    \codigo{\textbackslash lstinputlisting} con \codigo{rangebeginprefix} no
+    sirve tal cual. Las marcas en el código son las pedidas
+    (\codigo{// lp> nombre} … \codigo{// lp< nombre}), pero las lee un script
+    en Swift (\archivo{docs/literate/fragmentos.swift}) que escapa esos
+    caracteres para \codigo{listings}, y conserva el estilo de comentario.
+    La regla se mantiene: nada se copia a mano.
+  \item[R11.6, una cuarta textura.] Square Tiles 03 para el techo del pasillo,
+    además de las tres pedidas.
+  \item[R13.5, sin segundo esquema de Xcode.] \archivo{.gitignore} deja fuera
+    \archivo{xcshareddata/}, así que un esquema compartido no llegaría al
+    repo. Se documentó cómo pasar el argumento (capítulo~\ref{cap:pasillo},
+    README y bitácora).
+  \item[R13, argumentos \codigo{--vista}, \codigo{--orbita} y \codigo{--espacio}.]
+    No estaban pedidos. Sirven para tomar las capturas de R13.6 y R14.8 en
+    la misma pose exacta: con gestos, la ventana recibía eventos del
+    trackpad y $\theta$ no quedaba donde se pedía (lo mismo pasó en v0.2,
+    R6).
+  \item[R14.7, el pivote en la híbrida.] En la híbrida, un punto en el pivote
+    de su objeto sí se mueve si ese pivote no es el global (lo mueve el
+    término de orden). La prueba usa un objeto cuyo pivote es el global, el
+    único punto fijo de la fórmula.
+  \item[R14, las tres estrategias dan lo mismo en el pasillo.] Es un solo
+    objeto, así que su pivote es el global. No es un error; la comparación
+    de estrategias necesita objetos dentro del pasillo.
+\end{description}
+
+% ======================================================================
+\chapter{Pendientes para Santiago}
+\label{cap:pendientes}
+
+\begin{enumerate}
+  \item \textbf{Revisar Ito et al.\ (2013)} (\emph{Modeling of reverse
+    perspective objects}, en las notas de investigación de \archivo{docs/})
+    antes de presentar la inversión en $1/z$ como aporte propio. Generan
+    reverspectivas desde modelos poligonales y es probable que inviertan en
+    profundidad, no en distancia radial. Si lo hacen, el aporte de v0.3 es
+    compararla con la radial dentro del mismo pipeline, no la idea.
+  \item \textbf{Probar la demo a mano} (la lista está en la bitácora,
+    ``Cómo correr la demo''). Lo que no se pudo comprobar de forma
+    automática: que el piso no haga moiré al orbitar despacio, y que la
+    ilusión del pasillo ``que sigue al observador'' se sienta como en los
+    videos de Hughes con $1/z$.
+  \item \textbf{Crear el tag} después de esa prueba, con el comando de la
+    bitácora (al final de la entrada de R15). No se creó ni se hizo push.
+  \item \textbf{Borrar el respaldo de R10} cuando ya no haga falta:
+    \codigo{git stash list} y \codigo{git stash drop}.
+  \item \textbf{Volver al plan del proyecto}: meter objetos dentro del pasillo
+    (una caja o una esfera en el piso) y comparar las tres estrategias en los
+    dos espacios. Con un solo objeto no hay nada que comparar. El catálogo
+    lo hace fácil: una escena nueva es un caso más, con sus
+    \codigo{chequeosEsperados}. Ojo con la restricción de
+    la sección~\ref{sec:cerca-peligroso}: un objeto cerca de C, en $1/z$,
+    puede quedar por debajo de $D/2$.
+  \item \textbf{Cambiar de escena en vivo} sigue fuera de alcance: hay que
+    volver a tomar las fotos y reconstruir la pieza.
+\end{enumerate}
+
+% ======================================================================
+\chapter{Glosario}
+\label{cap:glosario}
+
+\newcommand{\glosa}[3]{\item[#2] #3 \hfill{\small\color{comentario}p.~\pageref{glos:#1}}}
+
+\begin{description}\setlength{\itemsep}{2pt}
+  \glosa{afin}{Afín (función)}{Lineal más una constante: $\alpha x + \beta y + \gamma$.}
+  \glosa{alineacion}{Alineación}{Un campo de $n$ bytes empieza en un múltiplo de $n$; deja huecos en los structs.}
+  \glosa{anisotropia}{Anisotropía}{Varias lecturas a lo largo del trozo de textura que cubre un píxel en ángulo rasante.}
+  \glosa{argumentos}{Argumentos de lanzamiento}{Lo que se pasa al lanzar la app; se lee con \codigo{ProcessInfo}.}
+  \glosa{atributo}{Atributo de vértice}{Un dato por vértice; \codigo{[[attribute(n)]]} en el shader.}
+  \glosa{bundle}{Bundle}{La carpeta \archivo{.app}: código compilado y recursos.}
+  \glosa{caseiterable}{\codigo{CaseIterable}}{Le da a un \codigo{enum} la lista de sus casos.}
+  \glosa{constexpr}{\codigo{constexpr sampler}}{Sampler creado al compilar el shader.}
+  \glosa{bytebyte}{Coincidir byte a byte}{La regla de los structs compartidos entre Swift y Metal.}
+  \glosa{distancia-radial}{Distancia radial $d$}{De C al punto, a lo largo del rayo.}
+  \glosa{caseiterable-tabla}{Enum como tabla}{Un \codigo{enum} con propiedades por \codigo{switch}: una fila por caso.}
+  \glosa{enum-rawvalue-ui}{Enum como interfaz}{Valor crudo para el texto y \codigo{allCases} para el selector.}
+  \glosa{extension}{\codigo{extension}}{Agrega métodos a un tipo desde otro archivo.}
+  \glosa{involucion}{Involución}{Una transformación que, aplicada dos veces, devuelve el original.}
+  \glosa{material}{Material}{Cómo se ve una superficie: color, textura, repetición.}
+  \glosa{matriz-columnas}{Matriz por columnas}{Las columnas dicen adónde van los ejes y el origen.}
+  \glosa{memorylayout}{\codigo{MemoryLayout}}{Mide tamaño, stride y offsets de un tipo de Swift.}
+  \glosa{mipmap}{Mipmap}{Copias reducidas de una textura, contra el moiré.}
+  \glosa{mtktextureloader}{\codigo{MTKTextureLoader}}{Carga imágenes como \codigo{MTLTexture}.}
+  \glosa{objeto}{Objeto}{Lo que se invierte junto; su ID va a la foto de ID.}
+  \glosa{profundidad}{Profundidad $z$}{De C al punto, a lo largo del eje de C: $z = d\cos\alpha$.}
+  \glosa{sampler}{Sampler}{Las reglas para leer una textura en una UV cualquiera.}
+  \glosa{setfragmenttexture}{\codigo{setFragmentTexture}}{Enlaza una textura a un índice del fragment shader.}
+  \glosa{simd-dot}{\codigo{simd\_dot}}{Producto punto; entre unitarios, el coseno.}
+  \glosa{srgb}{sRGB / espacio gamma}{La curva con que se guardan las imágenes; aquí no se deshace.}
+  \glosa{staticassert}{\codigo{static\_assert}}{Comprobación del compilador del shader.}
+  \glosa{struct}{\codigo{struct}}{Tipo valor: se copia al asignarlo.}
+  \glosa{switch-expresion}{\codigo{switch} como expresión}{Un \codigo{switch} que devuelve un valor; obliga a cubrir todos los casos.}
+  \glosa{texel}{Texel}{Un píxel de una textura.}
+  \glosa{texture2d}{\codigo{texture2d<float>}}{Una imagen 2D legible desde el shader.}
+  \glosa{tupla-nombrada}{Tupla con nombres}{Varios valores de retorno sin declarar un tipo.}
+  \glosa{uv}{UV}{Coordenadas de textura por vértice.}
+  \glosa{rawvalue}{Valor crudo}{El texto asociado a cada caso de un \codigo{enum … : String}.}
+  \glosa{valores-por-defecto}{Valores por defecto}{Argumentos que se pueden omitir en el inicializador de un \codigo{struct}.}
+\end{description}
 
 \end{document}
