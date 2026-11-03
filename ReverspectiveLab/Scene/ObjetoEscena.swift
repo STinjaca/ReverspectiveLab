@@ -10,6 +10,10 @@ struct ObjetoEscena {
     let malla: MTKMesh
     let modelo: simd_float4x4   // matriz del objeto al mundo
     let color: SIMD4<Float>     // color base para Blinn-Phong
+    /// Textura del color base, o `nil` para usar `color`.
+    var textura: MTLTexture? = nil
+    /// Repeticiones de la textura en cada eje de la cara (ver `Uniforms`).
+    var uvEscala: SIMD2<Float> = [1, 1]
 }
 
 struct Escena {

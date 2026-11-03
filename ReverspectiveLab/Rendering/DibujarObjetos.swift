@@ -15,7 +15,9 @@ extension Escena {
     ///
     /// No elige pipeline ni depth state: eso lo decide quien llama, porque
     /// el visor y las fotos usan fragment shaders distintos (`fs_main` y
-    /// `fs_fotos`). Sí sube todo lo que depende del objeto.
+    /// `fs_fotos`). Sí sube todo lo que depende del objeto: uniforms,
+    /// textura y malla. Los dos fragment shaders leen la textura en el mismo
+    /// índice (0), así que el mismo enlace sirve para los dos.
     ///
     /// - Parameter viewProjection: proyección × vista de la cámara que mira
     ///   (la del visor o C).
@@ -25,9 +27,14 @@ extension Escena {
                                     mvpMatrix: viewProjection * obj.modelo,
                                     baseColor: obj.color,
                                     shininess: 32,
-                                    objetoID: UInt32(obj.id))
+                                    objetoID: UInt32(obj.id),
+                                    uvEscala: obj.uvEscala,
+                                    usaTextura: obj.textura != nil ? 1 : 0)
             encoder.setVertexBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
             encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
+            // Sin textura se deja el índice 0 vacío: con `usaTextura = 0` el
+            // shader no la lee.
+            encoder.setFragmentTexture(obj.textura, index: 0)
 
             let vb = obj.malla.vertexBuffers[0]
             encoder.setVertexBuffer(vb.buffer, offset: vb.offset, index: 0)

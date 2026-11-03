@@ -8,18 +8,30 @@
 import MetalKit
 import simd
 
+// lp> uniforms-swift
 /// Uniforms por objeto, subidos una vez por objeto en el loop de draw.
 ///
 /// `modelMatrix` viaja aparte de `mvpMatrix` porque `vs_main` la necesita
 /// sin proyectar: con ella pasa posición y normal a world space, que es
 /// donde `fs_main` calcula la iluminación.
+///
+/// Tiene que coincidir **byte a byte** con `Uniforms` de Shaders.metal: la
+/// GPU no sabe de nombres, lee offsets. Medido con `MemoryLayout`: `uvEscala`
+/// en el byte 152, `usaTextura` en el 160, stride 176. El shader tiene un
+/// `static_assert` con el mismo 176.
 struct Uniforms {
     var modelMatrix: simd_float4x4
     var mvpMatrix: simd_float4x4
     var baseColor: SIMD4<Float>
     var shininess: Float
     var objetoID: UInt32    // UInt32 y no UInt16: tiene que medir lo mismo que `uint` en Metal
+    /// Cuántas veces se repite la textura a lo largo de la cara (u, v).
+    var uvEscala: SIMD2<Float>
+    /// 1 si el color base sale de la textura, 0 si sale de `baseColor`.
+    /// `UInt32` y no `Bool`: un `bool` de Metal mide 1 byte y descuadraría todo.
+    var usaTextura: UInt32
 }
+// lp< uniforms-swift
 
 /// Uniforms globales de la escena, subidos una sola vez por frame (buffer
 /// distinto al de `Uniforms`, índice 2) — no dependen de qué objeto se esté
@@ -101,6 +113,9 @@ final class Renderer: NSObject, MTKViewDelegate {
         // tiene que declarar las mismas muestras (`rasterSampleCount`).
         vista.sampleCount = 4
         
+        // El mismo tamaño que el `static_assert` de Shaders.metal.
+        assert(MemoryLayout<Uniforms>.stride == 176, "Uniforms no coincide con Shaders.metal")
+
         self.escena = try! EscenaPrueba.crear(device: device)
         self.fotos = FotosC(device: device)
         self.pasadaFotos = PasadaFotos(device: device, library: library,
