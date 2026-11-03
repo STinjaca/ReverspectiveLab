@@ -21,6 +21,15 @@ struct PanelControl: View {
             }
 
             Section("Inversión") {
+                // Cambiar el espacio cambia `parametros`: el Renderer lo ve
+                // distinto y recalcula la pieza, igual que con `s`.
+                Picker("Espacio", selection: $estado.parametros.espacio) {
+                    ForEach(EspacioInversion.allCases, id: \.self) { espacio in
+                        Text(espacio.rawValue).tag(espacio)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .help("Distancia: voltea la distancia radial (dobla los planos). 1/z: voltea el inverso de la profundidad (conserva los planos)")
                 Picker("Estrategia", selection: $estado.parametros.estrategia) {
                     ForEach(Estrategia.allCases, id: \.self) { estrategia in
                         Text(estrategia.rawValue).tag(estrategia)
@@ -75,16 +84,19 @@ struct PanelControl: View {
         .formStyle(.grouped)
     }
 
-    /// Los pivotes que usa la estrategia elegida: D en la global; un d_b por
-    /// objeto en la de por objeto; los dos en la híbrida.
+    /// Los pivotes que usa la estrategia elegida, en el espacio elegido: D en
+    /// la global; un d_b por objeto en la de por objeto; los dos en la híbrida.
     @ViewBuilder private var pivotes: some View {
-        if let pivotes = estado.pivotes {
+        if let todos = estado.pivotes {
+            let pivotes = todos.en(estado.parametros.espacio)
+            // En 1/z los pivotes son medianas de z, no de d.
+            let variable = estado.parametros.espacio == .distancia ? "" : " (z)"
             if estado.parametros.estrategia != .porObjeto {
-                LabeledContent("Pivote D") { distancia(pivotes.global) }
+                LabeledContent("Pivote D\(variable)") { distancia(pivotes.global) }
             }
             if estado.parametros.estrategia != .global {
                 ForEach(pivotes.porObjeto.keys.sorted(), id: \.self) { id in
-                    LabeledContent("Pivote \(estado.nombresObjetos[id] ?? "ID \(id)")") {
+                    LabeledContent("Pivote \(estado.nombresObjetos[id] ?? "ID \(id)")\(variable)") {
                         distancia(pivotes.porObjeto[id]!)
                     }
                 }

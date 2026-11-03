@@ -595,6 +595,41 @@ escenas".
 
 ---
 
+## R14 — Inversión por 1/z (v0.3)
+
+**Qué se hizo**
+
+- `EspacioInversion` (`distancia`, por defecto, o `inversoProfundidad`) en
+  `ParametrosInversion`. En 1/z se usa la misma fórmula general sobre
+  w = 1/z, con W = 1/mediana(z) y w_b = 1/mediana(z del objeto); luego
+  z' = 1/w' y d' = z'/dot(r, adelante_C). El vértice sigue en su rayo.
+- Pivotes en z con `Mediana` (`PivotesPorEspacio`). `GeometriaPieza.calcular`
+  recibe `adelante`; `Paredes` no cambió.
+- Recorte del lado cercano: w' ≥ 1/zMaxima (zMaxima = 15 m, far plane del
+  visor 20) y z' ≥ 0.05·D.
+- Panel: "Espacio: Distancia / 1/z". `--espacio 1/z` para capturas.
+- Autoprueba nueva: la pieza en 1/z desde C = foto de color (0.00/255);
+  7/7 en las dos escenas.
+- 9 pruebas nuevas (40 en total). Coplanaridad: 1.7e-7 en 1/z contra 0.20 en
+  distancia.
+
+**Pasillo, s = 1, θ = 10°** (τ = 0.08; los % no dependen de θ):
+
+| Espacio | Estrategia | % paredes | % recortados |
+|---|---|---|---|
+| Distancia | Global / Por objeto / Híbrida | 0.000 | 0.000 |
+| 1/z | Global / Por objeto / Híbrida | 0.000 | 0.000 |
+
+Las tres estrategias coinciden porque el pasillo es un solo objeto (su
+pivote es el global). En la escena de prueba 1/z baja las paredes de
+0.61 % a 0.07 % y los recortados de 1.23 % a 0 % (global, s = 1); tabla
+completa en el PDF.
+
+**Dónde está explicado:** PDF, capítulos "La matemática de la inversión" y
+"R14 — Inversión por 1/z en el código".
+
+---
+
 ## Desviaciones
 
 - **R4.5 compara solo el interior de la imagen.** Contando todos los píxeles
@@ -658,6 +693,15 @@ escenas".
   las capturas de R13.6 y R14.8 en la misma pose exacta; con gestos, la
   ventana recibía eventos del trackpad y θ no quedaba donde se pedía (lo
   mismo que pasó en R6).
+- **R14.4: `zMax` = 15 m** (absoluto). El far plane del visor es 20; 15 deja
+  5 m para alejar el visor detrás de C. Es más de lo que necesitan las
+  escenas (pasillo: z' máx. 6.95; prueba: 14.51).
+- **R14.7, "un punto en su pivote no se mueve" en la híbrida:** en la
+  híbrida, un punto en el pivote de su objeto sí se mueve si ese pivote no es
+  el global (lo mueve el término de orden). La prueba usa un objeto cuyo
+  pivote es igual al global, el único punto fijo de la fórmula.
+- **R14: P sigue usando el pivote en distancia** en los dos espacios, para
+  que el centro de la órbita y θ no salten al cambiar de espacio.
 - **R11.6: una cuarta textura** (Square Tiles 03, para el techo del
   pasillo), además de las tres pedidas.
 

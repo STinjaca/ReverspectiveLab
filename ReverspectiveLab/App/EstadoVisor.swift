@@ -42,7 +42,7 @@ final class EstadoVisor {
     private(set) var camaraC: Camara?
     /// El centro de la pieza visto desde C (ver `Camara.puntoP`).
     private(set) var puntoP: SIMD3<Float> = .zero
-    private(set) var pivotes: Pivotes?
+    private(set) var pivotes: PivotesPorEspacio?
     /// Nombre de cada objeto por su ID, para mostrar los pivotes.
     private(set) var nombresObjetos: [UInt16: String] = [:]
     /// % de píxeles válidos recortados en la inversión actual.
@@ -55,11 +55,13 @@ final class EstadoVisor {
     /// Lo llama el Renderer al arrancar, cuando ya conoce C y los pivotes.
     /// Deja el visor en C mirando a P, para que el primer cuadro se vea
     /// igual que antes y orbitar sea girar alrededor de la pieza.
-    func preparar(camaraC: Camara, pivotes: Pivotes, nombresObjetos: [UInt16: String]) {
+    func preparar(camaraC: Camara, pivotes: PivotesPorEspacio, nombresObjetos: [UInt16: String]) {
         self.camaraC = camaraC
         self.pivotes = pivotes
         self.nombresObjetos = nombresObjetos
-        self.puntoP = camaraC.puntoP(distancia: pivotes.global)
+        // P usa el pivote en distancia en los dos espacios: así el centro de
+        // la órbita y θ no saltan al cambiar de espacio.
+        self.puntoP = camaraC.puntoP(distancia: pivotes.distancia.global)
         irAC()
     }
 
@@ -67,7 +69,9 @@ final class EstadoVisor {
     /// bitácora y del PDF se puedan repetir exactas:
     /// - `--vista pieza`: arranca mostrando la pieza invertida;
     /// - `--orbita 10`: arranca orbitado 10° alrededor de P, en horizontal
-    ///   (θ = 10°).
+    ///   (θ = 10°);
+    /// - `--espacio 1/z`: arranca invirtiendo en 1/z (el texto de
+    ///   `EspacioInversion`).
     /// Se llama después de `preparar`, que deja el visor en C.
     func aplicarArgumentos(_ argumentos: [String]) {
         func valor(_ nombre: String) -> String? {
@@ -75,6 +79,9 @@ final class EstadoVisor {
             return argumentos[i + 1]
         }
         if valor("--vista") == "pieza" { modo = .pieza }
+        if let espacio = valor("--espacio").flatMap(EspacioInversion.init(rawValue:)) {
+            parametros.espacio = espacio
+        }
         if let grados = valor("--orbita").flatMap(Float.init) {
             camaraVisor.orbitar(yaw: grados * .pi / 180, pitch: 0)
         }
