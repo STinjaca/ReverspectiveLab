@@ -46,6 +46,8 @@ final class Renderer: NSObject, MTKViewDelegate {
     let device: MTLDevice
     let commandQueue: MTLCommandQueue
     
+    /// Cuál escena del catálogo es (para saber qué espera la autoprueba).
+    let eleccion: CatalogoEscenas
     let escena: Escena
 
     /// Texturas de N×N donde la cámara C toma las fotos (N en `FotosC`).
@@ -117,7 +119,8 @@ final class Renderer: NSObject, MTKViewDelegate {
         // El mismo tamaño que el `static_assert` de Shaders.metal.
         assert(MemoryLayout<Uniforms>.stride == 176, "Uniforms no coincide con Shaders.metal")
 
-        self.escena = try! EscenaPrueba.crear(device: device)
+        self.eleccion = CatalogoEscenas.desdeArgumentos(ProcessInfo.processInfo.arguments)
+        self.escena = try! eleccion.crear(device: device)
         self.fotos = FotosC(device: device)
         self.pasadaFotos = PasadaFotos(device: device, library: library,
                                        fotos: fotos, fondo: vista.clearColor)
@@ -179,11 +182,12 @@ final class Renderer: NSObject, MTKViewDelegate {
         var nombres: [UInt16: String] = [:]
         for obj in escena.objetos { nombres[obj.id] = obj.nombre }
         estado.preparar(camaraC: escena.camaraC, pivotes: pivotes, nombresObjetos: nombres)
+        estado.aplicarArgumentos(ProcessInfo.processInfo.arguments)
         estado.porcentajeRecortados = geometria.porcentajeRecortados
         estado.porcentajeParedes = paredes.porcentaje
 
         #if DEBUG
-        var chequeos = Autoprueba.revisarFotos(fotosLeidas)
+        var chequeos = Autoprueba.revisarFotos(fotosLeidas, esperado: eleccion.chequeosEsperados)
         chequeos.append(Autoprueba.revisarPiezaDesdeC(device: device, commandQueue: commandQueue,
                                                       pieza: pieza, fotos: fotos, leidas: fotosLeidas,
                                                       camaraC: escena.camaraC))

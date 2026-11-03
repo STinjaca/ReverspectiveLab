@@ -1,6 +1,7 @@
 //  Autoprueba.swift — ReverspectiveLab
 //  Chequeos que corren al arrancar (solo en DEBUG) con valores que se
-//  conocen de antemano por cómo está armada la escena de prueba. Si algo
+//  conocen de antemano por cómo está armada cada escena
+//  (`CatalogoEscenas.chequeosEsperados`). Si algo
 //  del pipeline se rompe (una fila al revés, un formato mal leído), se ve
 //  aquí antes que en la pantalla.
 
@@ -20,42 +21,54 @@ struct Chequeo {
 
 enum Autoprueba {
 
-    /// Chequeos sobre las fotos de C ya leídas en la CPU. Los valores
-    /// esperados salen de `EscenaPrueba`: C en (0, 0, 5) mirando al origen,
-    /// esfera de radio 1 en el origen, piso en y = −1.
-    static func revisarFotos(_ fotos: FotosLeidas) -> [Chequeo] {
+    // lp> revisar-fotos
+    /// Chequeos sobre las fotos de C ya leídas en la CPU, con los valores
+    /// que `esperado` dice para la escena activa (ver `CatalogoEscenas`).
+    static func revisarFotos(_ fotos: FotosLeidas, esperado: ChequeosEsperados) -> [Chequeo] {
         let n = fotos.tamaño
         let centro = fotos.indice(n / 2, n / 2)
 
-        // El píxel del centro cae en la esfera: de C (z = 5) a la
-        // superficie (z = 1) hay 4. El margen cubre que la esfera es de
-        // triángulos y que el centro del píxel no es exactamente el eje.
+        // El píxel del centro cae sobre el eje de C, a una distancia que se
+        // conoce por cómo está armada la escena. El margen cubre que las
+        // superficies curvas son de triángulos y que el centro del píxel no
+        // es exactamente el eje.
         let d = fotos.distancia[centro]
-        let distancia = Chequeo(nombre: "Distancia en (\(n / 2), \(n / 2)) ≈ 4.0",
-                                paso: abs(d - 4) <= 0.01,
+        let distancia = Chequeo(nombre: "Distancia en (\(n / 2), \(n / 2)) ≈ \(esperado.distanciaCentro)",
+                                paso: abs(d - esperado.distanciaCentro) <= 0.01,
                                 detalle: "medido \(d)")
 
         let idCentro = fotos.id[centro]
-        let esfera = Chequeo(nombre: "ID en (\(n / 2), \(n / 2)) = 1 (esfera)",
-                             paso: idCentro == 1,
-                             detalle: "medido \(idCentro)")
+        let objetoCentro = Chequeo(nombre: "ID en (\(n / 2), \(n / 2)) = \(esperado.idCentro) (\(esperado.queHayEnElCentro))",
+                                   paso: idCentro == esperado.idCentro,
+                                   detalle: "medido \(idCentro)")
 
-        // Esquina superior izquierda: el rayo va hacia arriba, no hay nada.
-        // Si la fila 0 quedara abajo, aquí aparecería el piso.
-        let idEsquina = fotos.id[fotos.indice(0, 0)]
-        let fondo = Chequeo(nombre: "ID en (0, 0) = 0 (fondo)",
+        // El fondo vacío. En una escena con fondo, la esquina superior
+        // izquierda mira hacia arriba, donde no hay nada: si la fila 0
+        // quedara abajo, aparecería el piso. En una escena que llena la
+        // foto (el pasillo), no puede haber ni un píxel de fondo.
+        let fondo: Chequeo
+        if esperado.hayFondo {
+            let idEsquina = fotos.id[fotos.indice(0, 0)]
+            fondo = Chequeo(nombre: "ID en (0, 0) = 0 (fondo)",
                             paso: idEsquina == 0,
                             detalle: "medido \(idEsquina)")
+        } else {
+            let vacios = fotos.id.filter { $0 == 0 }.count
+            fondo = Chequeo(nombre: "Sin fondo vacío (ningún ID 0)",
+                            paso: vacios == 0,
+                            detalle: "\(vacios) píxeles con ID 0")
+        }
 
         // La última fila (abajo) mira hacia el piso.
         let ultimaFila = (0..<n).map { fotos.id[fotos.indice($0, n - 1)] }
-        let pixelesPiso = ultimaFila.filter { $0 == 3 }.count
-        let piso = Chequeo(nombre: "Fila \(n - 1) tiene piso (ID 3)",
+        let pixelesPiso = ultimaFila.filter { $0 == esperado.idPiso }.count
+        let piso = Chequeo(nombre: "Fila \(n - 1) tiene piso (ID \(esperado.idPiso))",
                            paso: pixelesPiso > 0,
                            detalle: "\(pixelesPiso) de \(n) píxeles")
 
-        return [distancia, esfera, fondo, piso]
+        return [distancia, objetoCentro, fondo, piso]
     }
+    // lp< revisar-fotos
 
     /// R4.5: dibuja la pieza desde C en una textura de N×N y la compara con
     /// la foto de color en los píxeles válidos.

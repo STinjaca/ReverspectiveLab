@@ -550,4 +550,199 @@ hito no debe cambiar nada visible.
 \end{itemize}
 \end{comprobar}
 
+% ======================================================================
+\chapter{R13 — El pasillo y el catálogo de escenas}
+\label{cap:pasillo}
+
+\section{La idea}
+
+La escena nueva es la de los cuadros de Hughes: un pasillo que se aleja,
+con baldosas, ladrillos y una puerta al fondo. Se invierte con el mismo
+pipeline de siempre; lo único nuevo es la escena de entrada. Al invertirlo,
+lo que estaba lejos (el fondo) queda cerca y lo cercano (la boca) queda
+lejos: sale una pirámide truncada que apunta hacia el observador.
+
+Para que haya dos escenas sin llenar el código de \codigo{if}, se arma un
+\emph{catálogo}: una tabla con cada escena, cómo se crea y qué valores tiene
+que encontrar la autoprueba en sus fotos.
+
+\section{El catálogo}
+
+\begin{conceptos}
+  \concepto{caseiterable}{\codigo{CaseIterable}} Un protocolo que le da a un
+    \codigo{enum} la lista de todos sus casos, \codigo{allCases}. El
+    lector de argumentos la usa para decir qué escenas hay cuando le piden
+    una que no existe.
+  \concepto{rawvalue}{\codigo{enum … : String} (valor crudo)} Cada caso tiene
+    un texto asociado (por defecto, su nombre). \codigo{CatalogoEscenas(rawValue:
+    "prueba")} convierte el texto en el caso, o da \codigo{nil} si no existe.
+    Es como \codigo{valueOf} de un \codigo{enum} de Java, pero sin excepción.
+  \concepto{switch-expresion}{\codigo{switch} como expresión} Desde Swift 5.9 un
+    \codigo{switch} puede \emph{devolver} un valor directamente. Si falta un
+    caso, no compila: agregar una escena obliga a decir cómo se crea y qué
+    espera la autoprueba.
+  \concepto{argumentos}{Argumentos de lanzamiento} Lo que se escribe después
+    del programa al lanzarlo, como los argumentos de \codigo{main} en Java.
+    En Swift se leen con \codigo{ProcessInfo.processInfo.arguments}. En
+    Xcode se ponen en \emph{Product $\to$ Scheme $\to$ Edit Scheme $\to$ Run
+    $\to$ Arguments}; en la terminal,
+    \codigo{open ReverspectiveLab.app --args --escena prueba}.
+\end{conceptos}
+
+Lo que la autoprueba espera de cada escena es un \codigo{struct} pequeño:
+
+\fragmento{chequeos-esperados}
+
+Y el catálogo. Los dos \codigo{switch} son la tabla: una fila por escena.
+El lector de argumentos está adentro del \codigo{enum} porque su trabajo es
+convertir texto en un caso del catálogo:
+
+\fragmento{catalogo}
+
+El \codigo{Renderer} solo cambia en dos líneas: elige la escena con
+\codigo{CatalogoEscenas.desdeArgumentos(ProcessInfo.processInfo.arguments)}
+y le pasa a la autoprueba \codigo{eleccion.chequeosEsperados}.
+
+\section{La autoprueba lee lo que espera}
+
+Antes, \codigo{revisarFotos} tenía escritos los valores de la escena de
+prueba (4.0 en el centro, la esfera, el piso con ID 3). Ahora los recibe.
+El chequeo del fondo cambia de forma según la escena: en la de prueba, la
+esquina superior izquierda tiene que ser fondo; en el pasillo, que llena la
+foto, no puede haber \emph{ningún} píxel de fondo.
+
+\fragmento{revisar-fotos}
+
+Los chequeos de la pieza desde C (que se vea igual que la foto y que no
+haya caras traseras) no cambiaron: valen para cualquier escena.
+
+\section{El pasillo}
+
+Cinco planos de ModelIO, cada uno llevado a su lugar con una matriz. Las
+medidas están en el encabezado de \archivo{EscenaPasillo.swift}, con el
+porqué (sección~\ref{sec:medidas}).
+
+\fragmento{pasillo-crear}
+
+Puntos para leer con calma:
+
+\begin{itemize}
+  \item \codigo{func plano} y \codigo{func material} están \emph{dentro} de
+    \codigo{crear}. Son funciones locales: solo existen ahí y pueden usar
+    las variables de alrededor (\codigo{allocator}, \codigo{texturas}),
+    como una lambda de Kotlin que captura variables.
+  \item \codigo{cara / t.ladoMetros}: dividir un \codigo{SIMD2} por un número
+    divide sus dos componentes. Una pared de $3\times2.4$~m con ladrillo de
+    1~m da \codigo{uvEscala = (3, 2.4)}: tres ladrillos ``de textura'' a lo
+    largo y 2.4 a lo alto, del mismo tamaño que en el piso y el techo.
+  \item Todas las superficies van en \textbf{un} \codigo{ObjetoEscena} con ID
+    1: es lo que pidió el capítulo~\ref{cap:objeto-material}.
+  \item C está en el origen, centrada, mirando hacia $-Z$. La luz está
+    dentro del pasillo, cerca del techo.
+\end{itemize}
+
+\subsection{Llevar un plano a su lugar}
+
+\begin{conceptos}
+  \concepto{matriz-columnas}{Una matriz por columnas} En una matriz $4\times4$
+    de transformación, la primera columna es adónde va el eje $X$ local, la
+    segunda el $Y$, la tercera el $Z$ y la cuarta adónde va el origen. Para
+    poner un objeto en un lugar basta escribir esas cuatro columnas; no hace
+    falta componer rotaciones.
+\end{conceptos}
+
+El plano de ModelIO nace acostado en $XZ$ con la normal en $+Y$; su $X$
+local es la $u$ de la textura y su $Z$ local la $v$. Entonces, para una cara,
+la matriz es (eje de la $u$, normal, eje de la $v$, centro):
+
+\fragmento{pasillo-cara}
+
+Por ejemplo, la pared izquierda: la normal apunta hacia adentro ($+X$), la
+$u$ avanza hacia el fondo ($-Z$) y la $v$ hacia abajo ($-Y$, porque en la
+imagen la fila 0 está arriba). Así las hiladas de ladrillo quedan
+horizontales. Como las tres columnas son unitarias y perpendiculares, la
+misma matriz gira bien la normal en \codigo{vs\_main}.
+
+\subsection{Las medidas y por qué}
+\label{sec:medidas}
+
+La restricción viene del capítulo de matemática
+(sección~\ref{sec:cerca-peligroso}): en el espacio $1/z$, con estrategia
+global y $s=1$, todo punto con $z < D/2$ se va al infinito o detrás de C. Por
+eso lo más cercano que se ve del pasillo tiene que estar más lejos que
+$D/2$, con margen: $z_{\min} > 0.6\,D$. Además la boca tiene que llenar la
+foto (sin fondo vacío) y el fondo tiene que caber en el \emph{far plane}
+de C.
+
+Lo que no es obvio: en un pasillo, $z_{\min}$ \textbf{no depende del largo}
+sino de la sección. Lo más cercano que se ve es donde el borde del campo de
+visión toca las paredes. Con un FOV de $45^\circ$, el borde sale a
+$22.5^\circ$ del eje, y una pared a $1.2$~m del eje se toca en
+\[
+  z_{\min} = \frac{1.2}{\tan 22.5^\circ} = \frac{1.2}{0.414} = 2.90~\text{m}.
+\]
+Si la boca está más cerca que eso (aquí a 2~m), sus bordes quedan fuera de
+cuadro y la foto se llena. El largo solo mueve $D$: con un pasillo muy
+largo, $D$ crece y la razón $z_{\min}/D$ baja hacia $0.64$ (se midió con un
+modelo de rayos antes de escribir la escena). Con el fondo a 5~m queda bien
+por encima de $0.6$:
+
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+Medida (N = 1024, en la app) & Valor \\
+\midrule
+Distancia en (512, 512): el fondo, sobre el eje & 5.000 \\
+$z_{\min}$ & 2.900 \\
+$D$ = mediana de $z$ de los válidos & 4.092 \\
+$z_{\min}/D$ & 0.709 \\
+Píxeles de fondo vacío (ID 0) & 0 \\
+$z$ más lejano / \emph{far plane} de C & 5.000 / 20 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{../img/pasillo-desde-c.png}
+\caption{El pasillo desde C ($\theta = 0$). Las miniaturas: color, distancia (más claro = más cerca) e ID (todo el pasillo es el objeto 1).}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{../img/pieza-distancia-orbita-10.png}
+\caption{La pieza invertida en el espacio \emph{distancia}, orbitada $10^\circ$
+(\codigo{--vista pieza --orbita 10}). La ilusión aparece, pero las paredes, el
+techo y el borde del fondo se ven \textbf{curvos}: la inversión por distancia
+radial dobla los planos (capítulo~\ref{cap:matematica}).}
+\end{figure}
+
+\section{Elegir la escena y la pose al arrancar}
+
+\fragmento{desde-argumentos}
+
+Por defecto arranca el pasillo; \codigo{--escena prueba} arranca la escena de
+v0.2 (esfera, cubo y piso, ahora con baldosa). Cambiar de escena con la app
+abierta queda fuera de alcance: habría que volver a tomar las fotos y
+reconstruir la pieza.
+
+Para que las capturas se puedan repetir exactas hay dos argumentos más:
+\codigo{--vista pieza} (arranca en la pieza) y \codigo{--orbita 10} (arranca
+orbitado $10^\circ$ alrededor de P). Viven en
+\codigo{EstadoVisor.aplicarArgumentos}.
+
+\begin{comprobar}
+\begin{itemize}
+  \item \textbf{Autoprueba en el pasillo} (sin argumentos): distancia en
+    (512, 512) $= 5.000$, ID 1 en el centro, 0 píxeles de fondo vacío,
+    fila 1023 con 1024 píxeles de piso, pieza desde C 0.00/255,
+    sin caras traseras: $\checkmark$ 6/6.
+  \item \textbf{Autoprueba en la escena de prueba} (\codigo{--escena prueba}):
+    los mismos valores que en v0.2: $\checkmark$ 6/6.
+  \item \textbf{En la app}: ``Pieza invertida'' + ``Ir a C'' se ve idéntica al
+    pasillo; orbitando $\pm10^\circ$ la ilusión aparece y las paredes se ven
+    curvas.
+\end{itemize}
+\end{comprobar}
+
 \end{document}
