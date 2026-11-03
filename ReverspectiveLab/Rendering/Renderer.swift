@@ -285,7 +285,7 @@ final class Renderer: NSObject, MTKViewDelegate {
                           interruptores: interruptores)
         case .escena:
             encoder.setRenderPipelineState(pipelineState)
-            dibujarEscena(encoder: encoder, viewProjection: viewProjection)
+            escena.dibujarObjetos(encoder: encoder, viewProjection: viewProjection)
         }
 
         // Al final, porque cambia el viewport del encoder.
@@ -303,32 +303,6 @@ final class Renderer: NSObject, MTKViewDelegate {
             .commit()
     }
     
-    /// Dibuja los objetos de la escena con Blinn-Phong, cada uno con sus
-    /// uniforms. Es la misma idea que el loop de `PasadaFotos.tomar`
-    /// (deuda conocida: está duplicado).
-    private func dibujarEscena(encoder: MTLRenderCommandEncoder, viewProjection: simd_float4x4) {
-        for obj in escena.objetos {
-            var uniforms = Uniforms(modelMatrix: obj.modelo,
-                                    mvpMatrix: viewProjection * obj.modelo,
-                                    baseColor: obj.color,
-                                    shininess: 32,
-                                    objetoID: UInt32(obj.id))
-            encoder.setVertexBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
-            encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
-
-            let vb = obj.malla.vertexBuffers[0]
-            encoder.setVertexBuffer(vb.buffer, offset: vb.offset, index: 0)
-
-            for submesh in obj.malla.submeshes {
-                encoder.drawIndexedPrimitives(type: submesh.primitiveType,
-                                              indexCount: submesh.indexCount,
-                                              indexType: submesh.indexType,
-                                              indexBuffer: submesh.indexBuffer.buffer,
-                                              indexBufferOffset: submesh.indexBuffer.offset)
-            }
-        }
-    }
-
     /// Traduce un gesto a la cámara del visor. Las sensibilidades viven aquí
     /// y no en VistaMetal, que solo sabe de dispositivos.
     func aplicar(_ gesto: GestoCamara) {
