@@ -63,4 +63,22 @@ struct Camara {
                              limites.upperBound)
         posicion = objetivo + offset * (nuevoRadio / radio)
     }
+
+    /// Traslada cámara y objetivo juntos sobre el plano de la pantalla.
+    ///
+    /// Como ambos se mueven el mismo vector, ni la distancia ni la dirección
+    /// de vista cambian: la profundidad queda igual. Los ejes son los mismos
+    /// que arma el look-at, así que `derecha` es la derecha de la pantalla
+    /// aunque se haya orbitado.
+    mutating func desplazar(derecha: Float, arriba: Float) {
+        let offset = objetivo - posicion
+        guard simd_length(offset) > 0 else { return }
+
+        let adelante = simd_normalize(offset)
+        let ejeDerecha = simd_normalize(simd_cross(adelante, self.arriba))
+        let ejeArriba = simd_cross(ejeDerecha, adelante)
+        let delta = ejeDerecha * derecha + ejeArriba * arriba
+        posicion += delta
+        objetivo += delta
+    }
 }

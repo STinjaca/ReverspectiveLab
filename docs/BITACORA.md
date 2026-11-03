@@ -1,7 +1,12 @@
 # Bitácora — ReverspectiveLab
 
 Una entrada por hito. Qué se hizo, qué conceptos nuevos aparecen y dónde
-mirarlos. Las desviaciones respecto a `REQUISITOS-v0.2.md` van al final.
+mirarlos. Las desviaciones respecto a los requisitos (`REQUISITOS-v0.2.md`,
+`reverspective-lab-requisitos-v0.3.md`) van al final.
+
+Desde v0.3 la explicación larga está en el documento *literate
+programming* (`docs/literate/`, ver R15): aquí cada entrada de v0.3 es
+corta y dice en qué capítulo del PDF está explicada.
 
 ---
 
@@ -502,6 +507,28 @@ se comparan porcentajes medidos con el mismo N (la tabla de R6 era con 256).
 
 ---
 
+## R10 — Ordenar lo pendiente (v0.3)
+
+**Qué se hizo**
+
+- El trabajo sin commit de `main` pasó a `feat/r10-orden` en tres commits:
+  el desplazamiento de la cámara (`Camara.desplazar`, con prueba), la
+  tabla de atajos (`MapaAtajos`) con Shift + arrastre o Shift + dos dedos
+  para desplazar, y las notas de investigación de `docs/`.
+- `Untitled.swift` se borró.
+- El piso de `EscenaPrueba` estaba comentado solo en el directorio de
+  trabajo: no había commit ni mensaje que explicara por qué. Se reactivó, y
+  el chequeo "fila N−1 con ID del piso" volvió a ✓ (estaba en ✗, 0 de 1024).
+- `xelatex` está instalado (`/Library/TeX/texbin/xelatex`): R15 puede
+  compilar el PDF.
+- Antes de mover nada quedó un respaldo: `git stash list` muestra
+  "respaldo antes de R10". Se puede borrar con `git stash drop` cuando ya
+  no haga falta.
+
+**Dónde está explicado:** capítulo "Decisiones y desviaciones" del PDF.
+
+---
+
 ## Desviaciones
 
 - **R4.5 compara solo el interior de la imagen.** Contando todos los píxeles
@@ -535,6 +562,19 @@ se comparan porcentajes medidos con el mismo N (la tabla de R6 era con 256).
   arreglaba Debug y sí empeoraba la imagen. Se quedó N = 1024 y el límite
   se evaluó en Release. En Debug el slider `s` responde con ~0.4 s de
   retraso; orbitar no se afecta (59 FPS en los dos).
+
+
+### v0.3
+
+- **R10.2: `Untitled.swift` no estaba vacío.** Tenía el encabezado de
+  plantilla de Xcode (7 líneas de comentario, sin código). Se borró igual.
+  Como ya estaba en el índice, entró sin querer en el primer commit de
+  `feat/r10-orden` (el de los requisitos) y se borró en el commit
+  siguiente; no se reescribió la historia para quitarlo.
+- **R10: las notas de investigación** (`docs/Reverspectivas multiobjeto
+  estrategias de inversión.md`) también estaban sin commit y el documento no
+  decía qué hacer con ellas. Se commitearon: borrarlas perdía trabajo y
+  dejarlas fuera no cumplía "`main` limpio".
 
 ---
 

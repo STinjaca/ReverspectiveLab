@@ -337,6 +337,15 @@ final class Renderer: NSObject, MTKViewDelegate {
             let radianesPorPunto: Float = 0.01
             estado.camaraVisor.orbitar(yaw: -Float(dx) * radianesPorPunto,
                                        pitch: Float(dy) * radianesPorPunto)
+        case let .desplazar(dx, dy):
+            // Proporcional a la distancia al objetivo: lejos un punto de
+            // pantalla cubre más mundo, así se siente igual a cualquier zoom.
+            let camara = estado.camaraVisor
+            let unidadesPorPunto = simd_distance(camara.posicion, camara.objetivo) * 0.0015
+            // Se "agarra" la escena: arrastrar a la derecha la lleva a la
+            // derecha (la cámara va a la izquierda); Y de pantalla va hacia abajo.
+            estado.camaraVisor.desplazar(derecha: -Float(dx) * unidadesPorPunto,
+                                         arriba: Float(dy) * unidadesPorPunto)
         case let .zoom(magnificacion):
             // Distancia a P (no al origen): no tan cerca que se entre en la
             // pieza, y dentro del far plane (20).

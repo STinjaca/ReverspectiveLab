@@ -47,6 +47,7 @@ consola muestra la autoprueba de arranque; el panel también la muestra.
 
 - **Orbitar:** dos dedos en el trackpad, o botón central del mouse y
   arrastrar. La órbita gira alrededor del centro de la pieza (P).
+- **Desplazar:** Shift + dos dedos, o Shift + botón central y arrastrar.
 - **Zoom:** pellizco en el trackpad, o rueda del mouse.
 - **Panel derecho:** vista, estrategia y `s`, paredes, "Ir a C" y datos.
 

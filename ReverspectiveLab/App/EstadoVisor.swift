@@ -78,8 +78,8 @@ final class EstadoVisor {
         camaraVisor.objetivo = puntoP
     }
 
-    /// Deshace la órbita pero no el zoom: vuelve a la línea de C (θ = 0),
-    /// a la distancia de P donde estaba el visor.
+    /// Deshace la órbita y el desplazamiento pero no el zoom: vuelve a mirar
+    /// a P desde la línea de C (θ = 0), a la distancia de P donde estaba el visor.
     func reiniciarOrbita() {
         guard let c = camaraC else { return }
         let radio = simd_distance(camaraVisor.posicion, puntoP)
