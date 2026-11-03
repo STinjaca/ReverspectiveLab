@@ -608,6 +608,8 @@ escenas".
 - Recorte del lado cercano: w' ≥ 1/zMaxima (zMaxima = 15 m, far plane del
   visor 20) y z' ≥ 0.05·D.
 - Panel: "Espacio: Distancia / 1/z". `--espacio 1/z` para capturas.
+- Autoprueba nueva: la pieza en 1/z desde C = foto de color (0.00/255);
+  7/7 en las dos escenas.
 - 9 pruebas nuevas (40 en total). Coplanaridad: 1.7e-7 en 1/z contra 0.20 en
   distancia.
 
