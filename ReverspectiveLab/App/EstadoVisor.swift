@@ -63,6 +63,23 @@ final class EstadoVisor {
         irAC()
     }
 
+    /// Pose inicial pedida al lanzar la app, para que las capturas de la
+    /// bitácora y del PDF se puedan repetir exactas:
+    /// - `--vista pieza`: arranca mostrando la pieza invertida;
+    /// - `--orbita 10`: arranca orbitado 10° alrededor de P, en horizontal
+    ///   (θ = 10°).
+    /// Se llama después de `preparar`, que deja el visor en C.
+    func aplicarArgumentos(_ argumentos: [String]) {
+        func valor(_ nombre: String) -> String? {
+            guard let i = argumentos.firstIndex(of: nombre), i + 1 < argumentos.count else { return nil }
+            return argumentos[i + 1]
+        }
+        if valor("--vista") == "pieza" { modo = .pieza }
+        if let grados = valor("--orbita").flatMap(Float.init) {
+            camaraVisor.orbitar(yaw: grados * .pi / 180, pitch: 0)
+        }
+    }
+
     /// θ actual en grados, o `nil` antes de `preparar`. Se calcula al leerlo,
     /// así siempre corresponde a la cámara de ahora.
     var theta: Float? {

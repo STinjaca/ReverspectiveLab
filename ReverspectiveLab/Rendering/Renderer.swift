@@ -182,6 +182,7 @@ final class Renderer: NSObject, MTKViewDelegate {
         var nombres: [UInt16: String] = [:]
         for obj in escena.objetos { nombres[obj.id] = obj.nombre }
         estado.preparar(camaraC: escena.camaraC, pivotes: pivotes, nombresObjetos: nombres)
+        estado.aplicarArgumentos(ProcessInfo.processInfo.arguments)
         estado.porcentajeRecortados = geometria.porcentajeRecortados
         estado.porcentajeParedes = paredes.porcentaje
 
