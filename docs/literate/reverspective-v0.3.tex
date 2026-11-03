@@ -1131,9 +1131,12 @@ Prueba & $1/z$, Híbrida & 0.163 & 0.000 & 2.54–11.01 \\
 \begin{itemize}
   \item \textbf{\codigo{swift test}}: 40 pruebas en verde, incluidas las nueve
     de \archivo{InversionProfundidadTests.swift}.
-  \item \textbf{Autoprueba}: $\checkmark$ 6/6 en las dos escenas. La pieza desde
-    C se compara en el espacio por defecto (distancia); en $1/z$ los vértices
-    siguen sobre sus rayos, así que desde C se ve igual (``Ir a C'' en la app).
+  \item \textbf{Autoprueba}: $\checkmark$ 7/7 en las dos escenas. El chequeo
+    nuevo dibuja desde C la pieza invertida en $1/z$ y la compara con la foto
+    de color: 0.00/255, igual que en distancia. Es el invariante de siempre
+    (cada vértice sigue en su rayo), ahora comprobado en los dos espacios:
+
+\fragmento{autoprueba-1z}
   \item \textbf{En la app}: pasillo, ``Pieza invertida'', orbitar $\pm10^\circ$
     y cambiar ``Espacio'': en Distancia las paredes se curvan; en $1/z$ son
     planas. El panel muestra 0.0\,\% de paredes y de recortados en los dos.
