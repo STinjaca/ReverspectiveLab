@@ -555,6 +555,21 @@ oscurecería las texturas al lado de los colores planos.
 
 ---
 
+## R12 — Objeto y material (v0.3)
+
+**Qué se hizo**
+
+- `ObjetoEscena` = nombre + ID + una o más `Superficie` (malla, matriz y
+  `Material`). `Material` = color, textura y `uvEscala`.
+- `Escena.dibujarObjetos` recorre objetos y superficies; el ID que va a la
+  foto es siempre el del objeto.
+- La escena de prueba quedó con una superficie por objeto. Autoprueba y
+  `swift test` idénticos a R11.
+
+**Dónde está explicado:** PDF, capítulo "R12 — Objeto y material".
+
+---
+
 ## Desviaciones
 
 - **R4.5 compara solo el interior de la imagen.** Contando todos los píxeles

@@ -482,4 +482,72 @@ Por último, el piso de la escena de prueba usa la baldosa. El piso mide
 \end{itemize}
 \end{comprobar}
 
+% ======================================================================
+\chapter{R12 — Objeto y material}
+\label{cap:objeto-material}
+
+\section{La idea}
+
+Hasta v0.2 un ID era dos cosas a la vez: el \emph{objeto} (lo que se invierte
+junto, alrededor de su propio pivote en la estrategia ``Por objeto'') y la
+\emph{superficie} (una malla con un color). En la escena de prueba no se
+notaba: la esfera, el cubo y el piso eran una malla cada uno.
+
+En un pasillo sí se nota. Si el piso, el techo, las dos paredes y el fondo
+tuvieran cada uno su ID, ``Por objeto'' invertiría cada pared alrededor de
+\emph{su} mediana. Las paredes se despegarían en las esquinas, donde en la
+escena original se tocan, y aparecerían paredes falsas (triángulos estirados)
+donde no hay ningún salto real. Para Hughes el pasillo entero es una sola
+cosa con varias pinturas: \textbf{un objeto, varios materiales}.
+
+\begin{conceptos}
+  \concepto{objeto}{Objeto} Un grupo de superficies que se invierte junto.
+    Tiene un ID, que es lo que guarda la foto de ID (\codigo{r16Uint}) y lo
+    que usan los pivotes por objeto, la estrategia híbrida y el chequeo de
+    IDs.
+  \concepto{material}{Material} Cómo se ve una superficie: color, textura y
+    repetición (\codigo{uvEscala}). No entra en la inversión.
+  \concepto{struct}{\codigo{struct} (tipo valor)} En Swift un \codigo{struct}
+    se copia al asignarlo, como un número; una \codigo{class} se comparte por
+    referencia, como un objeto de Java. \codigo{Material} y
+    \codigo{Superficie} son \codigo{struct}: datos inmutables, parecidos a una
+    \codigo{data class} de Kotlin. Las \codigo{MTLTexture} y \codigo{MTKMesh}
+    de adentro sí son referencias: copiar un material no copia la textura.
+  \concepto{valores-por-defecto}{Valores por defecto en un \codigo{struct}}
+    Swift genera un inicializador con todos los campos; si un \codigo{var}
+    tiene valor por defecto, ese argumento se puede omitir. Por eso
+    \codigo{Material(color: …)} y \codigo{Material(textura: …, uvEscala: …)}
+    funcionan sin escribir dos inicializadores.
+\end{conceptos}
+
+\section{El código}
+
+Los tres tipos, de adentro hacia afuera:
+
+\fragmento{material}
+
+El loop de dibujo del capítulo anterior ahora recorre dos niveles: objetos y,
+dentro, superficies. La línea que hace que todo funcione es
+\codigo{objetoID: UInt32(obj.id)}: el ID sale del \emph{objeto}, no de la
+superficie. Las cinco caras del pasillo escriben el mismo ID en la foto, así
+que para la inversión son una sola cosa, aunque cada una se dibuje con su
+textura:
+
+\fragmento{dibujar-objetos}
+
+La escena de prueba se reescribió con una superficie por objeto: la esfera,
+el cubo y el piso, con los mismos colores y la misma baldosa. Por eso este
+hito no debe cambiar nada visible.
+
+\begin{comprobar}
+\begin{itemize}
+  \item \textbf{Autoprueba}: idéntica a R11, número por número (distancia
+    central 4.0001593, fila 1023 con 1024 píxeles de piso, pieza desde C
+    0.00/255 en 583\,513 píxeles).
+  \item \textbf{\codigo{swift test}}: las mismas 31 pruebas en verde (el
+    núcleo no cambió: no sabe de materiales).
+  \item \textbf{En la app}: la escena y las miniaturas se ven igual que en R11.
+\end{itemize}
+\end{comprobar}
+
 \end{document}
