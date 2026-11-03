@@ -37,19 +37,25 @@ enum EscenaPrueba {
         let piso = MDLMesh(planeWithExtent: [8, 0, 8], segments: [1, 1],
                            geometryType: .triangles, allocator: allocator)
 
+        // Cada objeto tiene una sola superficie: la escena de v0.2 tal cual.
         let objetos = [
-            ObjetoEscena(nombre: "esfera", id: 1, malla: try aMetal(esfera),
-                         modelo: traslacion([0, 0, 0]),         // toca el piso en y = -1
-                         color: [1.0, 0.5, 0.0, 1.0]),
-            ObjetoEscena(nombre: "cubo",   id: 2, malla: try aMetal(cubo),
-                         modelo: traslacion([1.8, -0.5, -1]),   // apoyado en el piso, más atrás
-                         color: [1.0, 0.0, 1.0, 1.0]),
+            ObjetoEscena(nombre: "esfera", id: 1, superficies: [
+                Superficie(malla: try aMetal(esfera),
+                           modelo: traslacion([0, 0, 0]),         // toca el piso en y = -1
+                           material: Material(color: [1.0, 0.5, 0.0, 1.0])),
+            ]),
+            ObjetoEscena(nombre: "cubo", id: 2, superficies: [
+                Superficie(malla: try aMetal(cubo),
+                           modelo: traslacion([1.8, -0.5, -1]),   // apoyado en el piso, más atrás
+                           material: Material(color: [1.0, 0.0, 1.0, 1.0])),
+            ]),
             // Baldosa de 2 m en un piso de 8 m: 4 repeticiones por lado.
-            ObjetoEscena(nombre: "piso",   id: 3, malla: try aMetal(piso),
-                         modelo: traslacion([0, -1, 0]),
-                         color: [1.0, 1.0, 1.0, 1.0],
-                         textura: try texturas.textura(.baldosa),
-                         uvEscala: SIMD2(repeating: 8 / Textura.baldosa.ladoMetros)),
+            ObjetoEscena(nombre: "piso", id: 3, superficies: [
+                Superficie(malla: try aMetal(piso),
+                           modelo: traslacion([0, -1, 0]),
+                           material: Material(textura: try texturas.textura(.baldosa),
+                                              uvEscala: SIMD2(repeating: 8 / Textura.baldosa.ladoMetros))),
+            ]),
         ]
 
         // La foto es cuadrada (N×N), así que esta cámara siempre usa aspecto 1.
