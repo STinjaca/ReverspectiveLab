@@ -69,7 +69,9 @@ final class EstadoVisor {
     /// bitácora y del PDF se puedan repetir exactas:
     /// - `--vista pieza`: arranca mostrando la pieza invertida;
     /// - `--orbita 10`: arranca orbitado 10° alrededor de P, en horizontal
-    ///   (θ = 10°).
+    ///   (θ = 10°);
+    /// - `--espacio 1/z`: arranca invirtiendo en 1/z (el texto de
+    ///   `EspacioInversion`).
     /// Se llama después de `preparar`, que deja el visor en C.
     func aplicarArgumentos(_ argumentos: [String]) {
         func valor(_ nombre: String) -> String? {
@@ -77,6 +79,9 @@ final class EstadoVisor {
             return argumentos[i + 1]
         }
         if valor("--vista") == "pieza" { modo = .pieza }
+        if let espacio = valor("--espacio").flatMap(EspacioInversion.init(rawValue:)) {
+            parametros.espacio = espacio
+        }
         if let grados = valor("--orbita").flatMap(Float.init) {
             camaraVisor.orbitar(yaw: grados * .pi / 180, pitch: 0)
         }

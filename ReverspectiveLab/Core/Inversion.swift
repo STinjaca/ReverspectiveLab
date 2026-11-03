@@ -185,7 +185,7 @@ func invertirDistancia(d: Float, id: UInt16, parametros: ParametrosInversion,
 /// El far plane del visor es 20 m. Con 15 queda un margen de 5 m para
 /// alejar el visor detrás de C sin que lo más lejano de la pieza se corte.
 /// Es más que lo que necesitan las escenas: en el pasillo, con global y
-/// s = 1, lo más lejano queda en z' = 6.96; en la de prueba, en 14.3.
+/// s = 1, lo más lejano queda en z' = 6.95; en la de prueba, en 14.51.
 let zMaxima: Float = 15
 // lp< z-maxima
 

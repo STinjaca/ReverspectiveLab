@@ -21,6 +21,15 @@ struct PanelControl: View {
             }
 
             Section("Inversión") {
+                // Cambiar el espacio cambia `parametros`: el Renderer lo ve
+                // distinto y recalcula la pieza, igual que con `s`.
+                Picker("Espacio", selection: $estado.parametros.espacio) {
+                    ForEach(EspacioInversion.allCases, id: \.self) { espacio in
+                        Text(espacio.rawValue).tag(espacio)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .help("Distancia: voltea la distancia radial (dobla los planos). 1/z: voltea el inverso de la profundidad (conserva los planos)")
                 Picker("Estrategia", selection: $estado.parametros.estrategia) {
                     ForEach(Estrategia.allCases, id: \.self) { estrategia in
                         Text(estrategia.rawValue).tag(estrategia)
