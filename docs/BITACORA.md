@@ -630,6 +630,58 @@ completa en el PDF.
 
 ---
 
+## R15 — Documento literate y cierre (v0.3)
+
+**Qué se hizo**
+
+- `docs/literate/reverspective-v0.3.tex` completo: cómo leerlo (ruta de 30
+  minutos y completa), el pipeline, un capítulo por hito (R11–R14), la
+  matemática de los dos espacios, decisiones y desviaciones, pendientes y
+  glosario con páginas. Se compila con `docs/literate/compilar.sh` (dos
+  pasadas de XeLaTeX, sin avisos) y deja
+  `docs/literate/reverspective-v0.3.pdf`, que no se commitea.
+- El código del PDF se cita de los archivos reales con marcas
+  `// lp> nombre` … `// lp< nombre` (ver Desviaciones).
+- README: el pasillo, las capturas, los dos espacios, cómo elegir la escena
+  y los créditos de las texturas.
+- Verificación final, cada paso por separado: `xcodebuild clean build`,
+  `swift test` (40 pruebas), autoprueba 7/7 en las dos escenas y la demo con
+  la validación de Metal (API y GPU) activa, sin errores.
+
+**Para Santiago**
+
+- Leer primero el capítulo "Cómo leer este documento" del PDF.
+- Probar la demo a mano (abajo, "Cómo correr la demo").
+- Borrar el respaldo de R10 cuando ya no haga falta: `git stash list`,
+  `git stash drop`.
+- **Crear el tag** después de la prueba a mano, sobre `main` (no se creó ni
+  se hizo push):
+
+  ```sh
+  git switch main
+  git tag -a v0.3.0 -m "ReverspectiveLab v0.3.0
+
+  Hitos: R10 orden (desplazar con Shift, tabla de atajos, piso de prueba
+  de vuelta), R11 texturas (UV, mipmaps, anisotropía 8, sin sRGB), R12
+  objeto separado de material, R13 pasillo y catálogo de escenas
+  (--escena prueba), R14 inversión por 1/z (conserva los planos, recorte
+  de lo cercano con zMax = 15 m), R15 documento literate, README y
+  bitácora.
+
+  Desviaciones: los fragmentos del PDF los extrae un script (listings no
+  maneja Unicode con XeLaTeX); cuarta textura para el techo; sin esquema
+  compartido de Xcode (xcshareddata está ignorado); argumentos --vista,
+  --orbita y --espacio para capturas; la prueba del pivote en la híbrida
+  usa un pivote igual al global; P sigue en el pivote de distancia;
+  Untitled.swift entró y salió en commits seguidos; notas de
+  investigación commiteadas; autoprueba extra de 1/z (7/7)."
+  ```
+
+**Dónde está explicado:** el PDF entero; las decisiones, en "Decisiones y
+desviaciones".
+
+---
+
 ## Desviaciones
 
 - **R4.5 compara solo el interior de la imagen.** Contando todos los píxeles
@@ -709,12 +761,29 @@ completa en el PDF.
 
 ## Cómo correr la demo
 
-1. Abrir `ReverspectiveLab.xcodeproj` y correr en Debug (⌘R). Revisar que
-   el panel diga **Autoprueba ✓ 6/6**. (En Debug el slider `s` tarda ~0.4 s
-   en responder. Para que vaya fluido en clase, después de ver la
-   autoprueba se puede correr en Release: Product → Scheme → Edit Scheme →
-   Run → Build Configuration → Release. En Release la autoprueba no corre.) Se ve la escena original con las
-   tres fotos en miniatura: color, distancia en grises e ID en colores.
+### v0.3 (el pasillo)
+
+1. Abrir `ReverspectiveLab.xcodeproj` y correr en Debug (⌘R). Arranca el
+   **pasillo texturizado**. Revisar que el panel diga **Autoprueba ✓ 7/7**.
+   Las miniaturas muestran color, distancia e ID (todo el pasillo es un
+   objeto: ID en un solo color). En Debug el slider `s` tarda en responder;
+   para la clase, después de ver la autoprueba se puede correr en Release
+   (Product → Scheme → Edit Scheme → Run → Build Configuration).
+2. **Pieza invertida** + **Ir a C**: la pieza se ve idéntica al pasillo.
+3. **Espacio: Distancia**, orbitar ±10° (θ en el panel): aparece la
+   ilusión, pero las paredes se ven **curvas**.
+4. **Espacio: 1/z**, orbitar ±10°: las caras son **planas**; es una pirámide
+   truncada que sobresale, con el fondo del pasillo en la punta. El pasillo
+   "sigue" al observador, como en los videos de Hughes.
+5. El panel muestra θ, % de paredes y % de recortados (0.0 % y 0.0 % en el
+   pasillo con s = 1, en los dos espacios).
+6. Con el argumento `--escena prueba` (Edit Scheme → Run → Arguments) arranca
+   la escena de v0.2, con baldosa en el piso; todo lo de abajo sigue igual.
+
+### v0.2 (escena de prueba, `--escena prueba`)
+
+1. Se ve la escena original con las tres fotos en miniatura: color,
+   distancia en grises e ID en colores.
 2. En **Vista**, elegir **Pieza invertida** y pulsar **Ir a C**. La pieza se
    ve idéntica a la escena, aunque su relieve está al revés.
 3. Orbitar despacio unos ±10° (θ en el panel). La escena parece girar en
@@ -726,4 +795,5 @@ completa en el PDF.
 5. Mover el slider **s** (0 = plano, 1 = inversión completa) y cambiar la
    **estrategia** (Global / Por objeto / Híbrida) para ver cómo cambian las
    paredes. En esta escena Por objeto da **más** paredes que Global, por
-   los bordes entre objetos (resultado registrado en R9).
+   los bordes entre objetos (resultado registrado en R9). En **1/z** hay
+   muchas menos paredes y ningún recortado (tabla en el PDF, capítulo R14).
