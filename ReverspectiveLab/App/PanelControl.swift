@@ -75,16 +75,19 @@ struct PanelControl: View {
         .formStyle(.grouped)
     }
 
-    /// Los pivotes que usa la estrategia elegida: D en la global; un d_b por
-    /// objeto en la de por objeto; los dos en la híbrida.
+    /// Los pivotes que usa la estrategia elegida, en el espacio elegido: D en
+    /// la global; un d_b por objeto en la de por objeto; los dos en la híbrida.
     @ViewBuilder private var pivotes: some View {
-        if let pivotes = estado.pivotes {
+        if let todos = estado.pivotes {
+            let pivotes = todos.en(estado.parametros.espacio)
+            // En 1/z los pivotes son medianas de z, no de d.
+            let variable = estado.parametros.espacio == .distancia ? "" : " (z)"
             if estado.parametros.estrategia != .porObjeto {
-                LabeledContent("Pivote D") { distancia(pivotes.global) }
+                LabeledContent("Pivote D\(variable)") { distancia(pivotes.global) }
             }
             if estado.parametros.estrategia != .global {
                 ForEach(pivotes.porObjeto.keys.sorted(), id: \.self) { id in
-                    LabeledContent("Pivote \(estado.nombresObjetos[id] ?? "ID \(id)")") {
+                    LabeledContent("Pivote \(estado.nombresObjetos[id] ?? "ID \(id)")\(variable)") {
                         distancia(pivotes.porObjeto[id]!)
                     }
                 }

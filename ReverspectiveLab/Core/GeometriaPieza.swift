@@ -34,10 +34,15 @@ struct GeometriaPieza {
     /// - Parameters:
     ///   - rayos: `camaraC.rayos(n:)`, calculados una vez.
     ///   - origen: la posición de C.
+    ///   - adelante: la dirección de vista de C (unitaria). Con ella cada
+    ///     píxel pasa de distancia radial a profundidad, `z = d·dot(r, adelante)`,
+    ///     que es lo que usa el espacio 1/z.
     ///   - distancias, ids: las fotos de C, un valor por píxel.
-    static func calcular(rayos: [SIMD3<Float>], origen: SIMD3<Float>,
+    // lp> geometria-calcular
+    static func calcular(rayos: [SIMD3<Float>], origen: SIMD3<Float>, adelante: SIMD3<Float>,
                          distancias: [Float], ids: [UInt16],
-                         parametros: ParametrosInversion, pivotes: Pivotes) -> GeometriaPieza {
+                         parametros: ParametrosInversion,
+                         pivotes: PivotesPorEspacio) -> GeometriaPieza {
         // Arreglos del tamaño final desde el principio: con un millón de
         // píxeles, ir agregando de a uno (`append`) es notablemente más lento.
         var posiciones = [SIMD3<Float>](repeating: .zero, count: rayos.count)
@@ -46,10 +51,11 @@ struct GeometriaPieza {
 
         for k in rayos.indices {
             guard ids[k] != 0 else {
-                posiciones[k] = origen + rayos[k] * pivotes.global
+                posiciones[k] = origen + rayos[k] * pivotes.distancia.global
                 continue
             }
-            let r = invertir(d: distancias[k], id: ids[k], parametros: parametros, pivotes: pivotes)
+            let r = invertir(d: distancias[k], coseno: simd_dot(rayos[k], adelante), id: ids[k],
+                             parametros: parametros, pivotes: pivotes)
             posiciones[k] = origen + rayos[k] * r.d
             nuevas[k] = r.d
             validos += 1
@@ -58,4 +64,5 @@ struct GeometriaPieza {
         return GeometriaPieza(posiciones: posiciones, distancias: nuevas,
                               recortados: recortados, validos: validos)
     }
+    // lp< geometria-calcular
 }

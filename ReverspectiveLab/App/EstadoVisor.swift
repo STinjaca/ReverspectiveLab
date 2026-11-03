@@ -42,7 +42,7 @@ final class EstadoVisor {
     private(set) var camaraC: Camara?
     /// El centro de la pieza visto desde C (ver `Camara.puntoP`).
     private(set) var puntoP: SIMD3<Float> = .zero
-    private(set) var pivotes: Pivotes?
+    private(set) var pivotes: PivotesPorEspacio?
     /// Nombre de cada objeto por su ID, para mostrar los pivotes.
     private(set) var nombresObjetos: [UInt16: String] = [:]
     /// % de píxeles válidos recortados en la inversión actual.
@@ -55,11 +55,13 @@ final class EstadoVisor {
     /// Lo llama el Renderer al arrancar, cuando ya conoce C y los pivotes.
     /// Deja el visor en C mirando a P, para que el primer cuadro se vea
     /// igual que antes y orbitar sea girar alrededor de la pieza.
-    func preparar(camaraC: Camara, pivotes: Pivotes, nombresObjetos: [UInt16: String]) {
+    func preparar(camaraC: Camara, pivotes: PivotesPorEspacio, nombresObjetos: [UInt16: String]) {
         self.camaraC = camaraC
         self.pivotes = pivotes
         self.nombresObjetos = nombresObjetos
-        self.puntoP = camaraC.puntoP(distancia: pivotes.global)
+        // P usa el pivote en distancia en los dos espacios: así el centro de
+        // la órbita y θ no saltan al cambiar de espacio.
+        self.puntoP = camaraC.puntoP(distancia: pivotes.distancia.global)
         irAC()
     }
 

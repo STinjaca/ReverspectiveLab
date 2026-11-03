@@ -60,8 +60,11 @@ final class Renderer: NSObject, MTKViewDelegate {
     // --- Pieza invertida ---
     /// Rayos de C por píxel; dependen solo de C y de N.
     let rayos: [SIMD3<Float>]
-    /// D y los d_b de cada objeto, sacados de las fotos.
-    let pivotes: Pivotes
+    /// D y los d_b de cada objeto, en distancia y en profundidad, sacados
+    /// de las fotos.
+    let pivotes: PivotesPorEspacio
+    /// Dirección de vista de C: pasa de distancia radial a profundidad.
+    let adelanteC: SIMD3<Float>
     /// Los parámetros con que se calculó `geometria`. Si `estado.parametros`
     /// es distinto, la pieza está "sucia" y se recalcula (una vez).
     private var parametrosDibujados: ParametrosInversion
@@ -164,9 +167,11 @@ final class Renderer: NSObject, MTKViewDelegate {
 
         // La pieza: todo lo que depende solo de las fotos se calcula aquí, una vez.
         self.rayos = escena.camaraC.rayos(n: fotos.tamaño)
-        self.pivotes = Pivotes(distancias: fotosLeidas.distancia, ids: fotosLeidas.id)
+        self.adelanteC = simd_normalize(escena.camaraC.objetivo - escena.camaraC.posicion)
+        self.pivotes = PivotesPorEspacio(distancias: fotosLeidas.distancia, ids: fotosLeidas.id,
+                                         rayos: rayos, adelante: adelanteC)
         self.parametrosDibujados = estado.parametros
-        self.geometria = GeometriaPieza.calcular(rayos: rayos, origen: escena.camaraC.posicion,
+        self.geometria = GeometriaPieza.calcular(rayos: rayos, origen: escena.camaraC.posicion, adelante: adelanteC,
                                                  distancias: fotosLeidas.distancia, ids: fotosLeidas.id,
                                                  parametros: parametrosDibujados, pivotes: pivotes)
         self.umbralDibujado = estado.umbralPared
@@ -209,7 +214,7 @@ final class Renderer: NSObject, MTKViewDelegate {
         guard estado.parametros != parametrosDibujados || estado.umbralPared != umbralDibujado else { return }
         parametrosDibujados = estado.parametros
         umbralDibujado = estado.umbralPared
-        geometria = GeometriaPieza.calcular(rayos: rayos, origen: escena.camaraC.posicion,
+        geometria = GeometriaPieza.calcular(rayos: rayos, origen: escena.camaraC.posicion, adelante: adelanteC,
                                             distancias: fotosLeidas.distancia, ids: fotosLeidas.id,
                                             parametros: parametrosDibujados, pivotes: pivotes)
         paredes = Paredes.calcular(distancias: geometria.distancias, ids: fotosLeidas.id,
