@@ -65,3 +65,16 @@ consola muestra la autoprueba de arranque; el panel también la muestra.
 
 La bitácora explica, hito por hito, qué se hizo y los conceptos de Swift y
 Metal que aparecen. Al final tiene el guion de la demo.
+
+## Créditos de las texturas
+
+Todas de [Poly Haven](https://polyhaven.com), licencia
+[CC0](https://polyhaven.com/license) (dominio público). Se usa solo el mapa
+diffuse en 1K, en `ReverspectiveLab/Recursos/Texturas/`.
+
+| Uso | Asset | Autor |
+|---|---|---|
+| Piso | [Checkered Pavement Tiles](https://polyhaven.com/a/checkered_pavement_tiles) | Amal Kumar |
+| Paredes | [Red Brick 03](https://polyhaven.com/a/red_brick_03) | Rob Tuytel |
+| Fondo del pasillo | [Wooden Garage Door](https://polyhaven.com/a/wooden_garage_door) | Dimitrios Savva |
+| Techo | [Square Tiles 03](https://polyhaven.com/a/square_tiles_03) | Charlotte Baglioni |
