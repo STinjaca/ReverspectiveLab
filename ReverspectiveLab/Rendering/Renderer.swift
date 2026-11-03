@@ -28,7 +28,8 @@ struct Uniforms {
     /// Cuántas veces se repite la textura a lo largo de la cara (u, v).
     var uvEscala: SIMD2<Float>
     /// 1 si el color base sale de la textura, 0 si sale de `baseColor`.
-    /// `UInt32` y no `Bool`: un `bool` de Metal mide 1 byte y descuadraría todo.
+    /// `UInt32` y no `Bool`, como en `PiezaUniforms`: 4 bytes en los dos
+    /// lados, sin depender de cómo acomoda cada compilador un campo de 1 byte.
     var usaTextura: UInt32
 }
 // lp< uniforms-swift
