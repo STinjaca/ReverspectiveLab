@@ -198,10 +198,34 @@ final class Renderer: NSObject, MTKViewDelegate {
                                                       camaraC: escena.camaraC))
         chequeos.append(Autoprueba.revisarCarasDesdeC(device: device, commandQueue: commandQueue,
                                                       pieza: pieza, fotos: fotos, camaraC: escena.camaraC))
+        chequeos.append(revisarPiezaUnoSobreZDesdeC())
         Autoprueba.imprimir(chequeos)
         estado.autoprueba = chequeos
         #endif
     }
+
+    #if DEBUG
+    // lp> autoprueba-1z
+    /// El invariante central también en el espacio 1/z: desde C, la pieza
+    /// invertida en 1/z se ve igual que la foto de color.
+    ///
+    /// Al arrancar la pieza está en el espacio por defecto (distancia). Se
+    /// sube una geometría en 1/z, se compara y se deja la pieza como estaba.
+    private func revisarPiezaUnoSobreZDesdeC() -> Chequeo {
+        var parametros = parametrosDibujados
+        parametros.espacio = .inversoProfundidad
+        let enZ = GeometriaPieza.calcular(rayos: rayos, origen: escena.camaraC.posicion, adelante: adelanteC,
+                                          distancias: fotosLeidas.distancia, ids: fotosLeidas.id,
+                                          parametros: parametros, pivotes: pivotes)
+        pieza.actualizar(enZ, paredes: paredes)
+        let r = Autoprueba.revisarPiezaDesdeC(device: device, commandQueue: commandQueue, pieza: pieza,
+                                              fotos: fotos, leidas: fotosLeidas, camaraC: escena.camaraC)
+        pieza.actualizar(geometria, paredes: paredes)
+        // Otro nombre: el panel identifica cada chequeo por su nombre.
+        return Chequeo(nombre: "Pieza en 1/z desde C = foto de color", paso: r.paso, detalle: r.detalle)
+    }
+    // lp< autoprueba-1z
+    #endif
 
     /// Si la interfaz cambió la estrategia, `s` o τ, vuelve a invertir las
     /// distancias, recalcula las paredes y sube todo a la GPU.
