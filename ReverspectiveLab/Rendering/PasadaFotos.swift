@@ -69,26 +69,7 @@ final class PasadaFotos {
         encoder.setRenderPipelineState(pipelineState)
         encoder.setDepthStencilState(depthState)
 
-        for obj in escena.objetos {
-            var uniforms = Uniforms(modelMatrix: obj.modelo,
-                                    mvpMatrix: viewProjection * obj.modelo,
-                                    baseColor: obj.color,
-                                    shininess: 32,
-                                    objetoID: UInt32(obj.id))
-            encoder.setVertexBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
-            encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
-
-            let vb = obj.malla.vertexBuffers[0]
-            encoder.setVertexBuffer(vb.buffer, offset: vb.offset, index: 0)
-
-            for submesh in obj.malla.submeshes {
-                encoder.drawIndexedPrimitives(type: submesh.primitiveType,
-                                              indexCount: submesh.indexCount,
-                                              indexType: submesh.indexType,
-                                              indexBuffer: submesh.indexBuffer.buffer,
-                                              indexBufferOffset: submesh.indexBuffer.offset)
-            }
-        }
+        escena.dibujarObjetos(encoder: encoder, viewProjection: viewProjection)
 
         encoder.endEncoding()
     }

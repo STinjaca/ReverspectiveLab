@@ -8,21 +8,37 @@
 #include <metal_stdlib>
 using namespace metal;
 
+// lp> vertex-in
+/// Un vértice de la escena, armado por Metal según `VertexLayout.metal`.
+/// El número de `[[attribute(n)]]` es el índice del atributo en ese
+/// descriptor; así Metal sabe de qué offset del buffer sale cada campo.
 struct VertexIn {
     float3 position [[attribute(0)]];
     float3 normal [[attribute(1)]];
+    float2 uv [[attribute(2)]];     // coordenada de textura, de 0 a 1 en cada cara
 };
+// lp< vertex-in
 
-/// Uniforms por objeto (buffer 1). Renderer.swift los sube una vez por
-/// objeto en el loop de `draw(in:)`, así que son los mismos para todos los
-/// vértices y fragmentos de un objeto dentro de un mismo draw call.
+// lp> uniforms-metal
+/// Uniforms por objeto (buffer 1). `Escena.dibujarObjetos` los sube una vez
+/// por objeto, así que son los mismos para todos los vértices y fragmentos
+/// de un objeto dentro de un mismo draw call.
+///
+/// El mismo struct existe en Swift (Renderer.swift) y tiene que medir lo
+/// mismo, campo por campo. `float2` se alinea a 8 bytes: `uvEscala` cae en
+/// el byte 152, justo después de `objetoID`, sin hueco.
 struct Uniforms {
     float4x4 modelMatrix;   // world space — usado para posición/normal en vs_main
     float4x4 mvpMatrix;     // clip space — el único que necesita out.position
-    float4 baseColor;       // usado solo en fs_main
+    float4 baseColor;       // color base cuando no hay textura
     float shininess;        // usado solo en sombrear
     uint objetoID;          // usado solo en fs_fotos; 32 bits como el UInt32 de Swift
+    float2 uvEscala;        // repeticiones de la textura en la cara
+    uint usaTextura;        // 1 = color base de la textura; 0 = de baseColor
 };
+// Si alguien cambia un lado y no el otro, esto no compila.
+static_assert(sizeof(Uniforms) == 176, "Uniforms tiene que medir lo mismo que en Swift");
+// lp< uniforms-metal
 
 /// Uniforms de la escena (buffer 2, distinto del buffer 1 de `Uniforms`).
 /// Se suben una sola vez por frame en draw(), no por objeto — luz y
@@ -41,6 +57,7 @@ struct VertexOut {
     float4 position [[position]];
     float3 worldPosition;
     float3 worldNormal;
+    float2 uv;          // también se interpola: cada píxel lee su punto de la textura
 };
 
 /// Vertex shader — una invocación por vértice, en paralelo.
@@ -66,8 +83,29 @@ vertex VertexOut vs_main(VertexIn in [[stage_in]],
     // Sin escalado no-uniforme en la escena, la 3x3 superior de modelMatrix
     // transforma normales correctamente sin necesitar la inversa-transpuesta.
     out.worldNormal = (uniforms.modelMatrix * float4(in.normal, 0.0)).xyz;
+    out.uv = in.uv;
     return out;
 }
+
+// lp> muestreo-escena
+/// Cómo se leen las texturas de la escena.
+///
+/// - `address::repeat`: fuera de [0, 1] la textura se repite; con
+///   `uvEscala` = 4 caben 4 baldosas a lo largo de la cara.
+/// - `filter::linear`: mezcla los 4 texels más cercanos, sin escalones.
+/// - `mip_filter::linear`: lejos, lee de una versión reducida (mipmap) de
+///   la textura y mezcla entre los dos niveles más cercanos. Sin esto, un
+///   piso visto en ángulo rasante hace moiré: cada píxel cubre muchas
+///   baldosas y se lee solo una, casi al azar.
+/// - `max_anisotropy(8)`: en ángulo rasante el píxel cubre un trozo largo y
+///   angosto de la textura; hasta 8 lecturas a lo largo de ese trozo evitan
+///   que el piso se vea borroso a lo lejos.
+///
+/// `constexpr` lo crea el compilador del shader: no hace falta un
+/// `MTLSamplerState` en Swift.
+constexpr sampler muestreoEscena(address::repeat, filter::linear,
+                                 mip_filter::linear, max_anisotropy(8));
+// lp< muestreo-escena
 
 /// Blinn-Phong: ambient + diffuse (N·L) + specular (N·H, término de Blinn).
 ///
@@ -86,8 +124,17 @@ vertex VertexOut vs_main(VertexIn in [[stage_in]],
 ///   - uniforms: Color base y shininess del objeto (buffer 1).
 ///   - scene: Posición de luz y cámara (buffer 2), iguales para
 ///     todos los píxeles del frame.
+///   - textura: el color base de la cara, si `uniforms.usaTextura`.
+///   - muestreo: cómo leer la textura (ver `muestreoEscena`).
 /// - Returns: Color RGB del píxel, sin alfa.
-float3 sombrear(VertexOut in, constant Uniforms &uniforms, constant SceneUniforms &scene) {
+// lp> sombrear
+float3 sombrear(VertexOut in, constant Uniforms &uniforms, constant SceneUniforms &scene,
+                texture2d<float> textura, sampler muestreo) {
+    // El color base: de la textura (repetida `uvEscala` veces) o fijo.
+    float3 base = uniforms.usaTextura != 0
+        ? textura.sample(muestreo, in.uv * uniforms.uvEscala).rgb
+        : uniforms.baseColor.rgb;
+
     float3 N = normalize(in.worldNormal);
     float3 L = normalize(scene.lightPosition - in.worldPosition);
     float3 V = normalize(scene.cameraPosition - in.worldPosition);
@@ -97,15 +144,19 @@ float3 sombrear(VertexOut in, constant Uniforms &uniforms, constant SceneUniform
     float diffuse = max(dot(N, L), 0.0);
     float specular = pow(max(dot(N, H), 0.0), uniforms.shininess);
 
-    return uniforms.baseColor.rgb * (ambient + diffuse) + specular * 0.6;
+    return base * (ambient + diffuse) + specular * 0.6;
 }
+// lp< sombrear
 
 /// Fragment shader de la pantalla — una invocación por píxel cubierto.
+// lp> fs-main
 fragment float4 fs_main(VertexOut in [[stage_in]],
                          constant Uniforms &uniforms [[buffer(1)]],
-                         constant SceneUniforms &scene [[buffer(2)]]) {
-    return float4(sombrear(in, uniforms, scene), uniforms.baseColor.a);
+                         constant SceneUniforms &scene [[buffer(2)]],
+                         texture2d<float> textura [[texture(0)]]) {
+    return float4(sombrear(in, uniforms, scene, textura, muestreoEscena), uniforms.baseColor.a);
 }
+// lp< fs-main
 
 /// Lo que escribe `fs_fotos`: un valor por cada imagen de la pasada.
 /// `[[color(n)]]` manda el campo a `colorAttachments[n]` en Swift, y el tipo
@@ -124,15 +175,19 @@ struct FotosDesdeC {
 /// deformado por la perspectiva y medido a lo largo del eje de la cámara.
 /// Para eso `scene.cameraPosition` tiene que ser la posición de C, no la
 /// del visor.
+// lp> fs-fotos
 fragment FotosDesdeC fs_fotos(VertexOut in [[stage_in]],
                               constant Uniforms &uniforms [[buffer(1)]],
-                              constant SceneUniforms &scene [[buffer(2)]]) {
+                              constant SceneUniforms &scene [[buffer(2)]],
+                              texture2d<float> textura [[texture(0)]]) {
     FotosDesdeC out;
-    out.color = float4(sombrear(in, uniforms, scene), 1.0);
+    // La misma función que la pantalla: la foto de color sale texturizada.
+    out.color = float4(sombrear(in, uniforms, scene, textura, muestreoEscena), 1.0);
     out.distancia = distance(in.worldPosition, scene.cameraPosition);
     out.id = ushort(uniforms.objetoID);
     return out;
 }
+// lp< fs-fotos
 
 // MARK: - Miniaturas de las fotos
 

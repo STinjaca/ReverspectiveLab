@@ -1,0 +1,485 @@
+% reverspective-v0.3.tex — ReverspectiveLab
+% Documento literate programming del release v0.3. Se compila con
+% compilar.sh (XeLaTeX). El código NO se copia aquí: \fragmento{nombre}
+% cita el tramo marcado con `// lp> nombre` … `// lp< nombre` en el archivo
+% fuente real (ver fragmentos.swift).
+
+\documentclass[11pt,a4paper,openany]{report}
+
+% ---------------------------------------------------------------- Fuentes
+\usepackage{fontspec}
+\setmainfont{Palatino}
+\setsansfont{Helvetica Neue}
+\setmonofont{Menlo}[Scale=0.84]
+\usepackage{polyglossia}
+\setdefaultlanguage{spanish}
+\usepackage{amsmath,amssymb}
+
+% ---------------------------------------------------------------- Página
+\usepackage[margin=2.6cm]{geometry}
+\usepackage{parskip}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{marco}{RGB}{40,90,150}
+\definecolor{fondocodigo}{RGB}{246,247,249}
+\definecolor{comentario}{RGB}{105,112,120}
+\definecolor{clave}{RGB}{150,40,120}
+\definecolor{texto}{RGB}{170,60,20}
+
+% Títulos de capítulo más sobrios que los de `report`.
+\makeatletter
+\renewcommand{\@makechapterhead}[1]{%
+  {\parindent=0pt\raggedright\sffamily
+   \ifnum\c@secnumdepth>\m@ne{\large\color{marco}Capítulo \thechapter}\par\nobreak\vspace{4pt}\fi
+   {\LARGE\bfseries #1}\par\nobreak\vspace{18pt}}}
+\renewcommand{\@makeschapterhead}[1]{%
+  {\parindent=0pt\raggedright\sffamily{\LARGE\bfseries #1}\par\nobreak\vspace{18pt}}}
+\makeatother
+
+% ---------------------------------------------------------------- Código
+\usepackage{listings}
+\lstdefinelanguage{Swift}{
+  morekeywords={func,let,var,struct,enum,case,static,return,guard,else,if,for,
+    in,init,self,Self,import,extension,final,class,private,switch,default,
+    throws,throw,try,mutating,where,some,true,false,nil,while,break,continue,
+    fileprivate,lazy,inout,as,is,override,super,defer,do,catch,typealias,
+    protocol,any,get,set},
+  sensitive=true,
+  morecomment=[l]{//},
+  morecomment=[s]{/*}{*/},
+  morestring=[b]",
+}
+\lstdefinelanguage{Metal}[ISO]{C++}{
+  morekeywords={float2,float3,float4,float4x4,uint,uint2,ushort,half,
+    texture2d,sampler,constexpr,constant,device,vertex,fragment,kernel,
+    static_assert,address,filter,mip_filter,max_anisotropy},
+}
+% `\lpcom` lo pone fragmentos.swift alrededor de los caracteres no ASCII que
+% caen dentro de un comentario, para que tengan el estilo del comentario.
+\newcommand{\lpcom}[1]{{\color{comentario}\itshape #1}}
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{clave}\bfseries,
+  commentstyle=\color{comentario}\itshape,
+  stringstyle=\color{texto},
+  backgroundcolor=\color{fondocodigo},
+  frame=single, framerule=0pt, framesep=6pt,
+  columns=fullflexible, keepspaces=true,
+  numbers=left, numberstyle=\tiny\color{comentario}, numbersep=8pt,
+  breaklines=true, breakatwhitespace=true,
+  postbreak=\mbox{\textcolor{comentario}{$\hookrightarrow$}\space},
+  showstringspaces=false, tabsize=4,
+  escapeinside={(*@}{@*)},
+  aboveskip=10pt, belowskip=10pt,
+  captionpos=t,
+}
+
+% \lpregistrar lo usa build/fragmentos/indice.tex (generado).
+\makeatletter
+\newcommand{\lpregistrar}[5]{%
+  \@namedef{lp@lang@#1}{#2}\@namedef{lp@file@#1}{#3}%
+  \@namedef{lp@ini@#1}{#4}\@namedef{lp@fin@#1}{#5}}
+% \fragmento{nombre}: el tramo marcado en el código, con su archivo y sus
+% líneas reales arriba.
+\newcommand{\fragmento}[1]{%
+  \@ifundefined{lp@file@#1}{%
+    \PackageError{fragmento}{No existe el fragmento "#1" (¿falta // lp> #1 en el código?)}{}}{%
+    \begingroup
+    \edef\lp@hacer{\noexpand\lstinputlisting[%
+      language=\@nameuse{lp@lang@#1},
+      firstnumber=\@nameuse{lp@ini@#1},
+      title={\noexpand\lpcabecera{\@nameuse{lp@file@#1}}{\@nameuse{lp@ini@#1}}{\@nameuse{lp@fin@#1}}}]%
+      {build/fragmentos/#1.txt}}%
+    \lp@hacer
+    \endgroup}}
+\makeatother
+\newcommand{\lpcabecera}[3]{\hfill{\sffamily\scriptsize\color{comentario}\detokenize{#1}, líneas #2–#3}}
+\InputIfFileExists{build/fragmentos/indice.tex}{}{\PackageError{fragmento}{Falta build/fragmentos/indice.tex: compila con compilar.sh}{}}
+
+% ---------------------------------------------------------------- Recuadros
+% "Conceptos nuevos": un recuadro que puede partirse entre páginas (no hay
+% tcolorbox en esta instalación de TeX, así que se arma con reglas).
+\newenvironment{conceptos}{%
+  \par\medskip\noindent{\color{marco}\rule{\linewidth}{1.2pt}}\par\nobreak
+  \noindent{\sffamily\bfseries\color{marco}Conceptos nuevos}\par\nobreak\smallskip
+  \begin{description}\setlength{\itemsep}{4pt}}{%
+  \end{description}\par\noindent{\color{marco}\rule{\linewidth}{0.6pt}}\par\medskip}
+% Un término del glosario: en negrita donde se explica, con una etiqueta
+% para que el glosario diga en qué página está.
+\newcommand{\concepto}[2]{\item[#2]\label{glos:#1}}
+\newcommand{\termino}[2]{\textbf{#2}\label{glos:#1}}
+
+% "Cómo comprobarlo".
+\newenvironment{comprobar}{%
+  \par\medskip\noindent{\sffamily\bfseries\color{marco}Cómo comprobarlo}\par\nobreak\smallskip}{\par\medskip}
+
+\newcommand{\archivo}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\codigo}[1]{\texttt{#1}}
+
+% ======================================================================
+\begin{document}
+
+\begin{titlepage}
+  \centering\sffamily
+  \vspace*{5cm}
+  {\Huge\bfseries ReverspectiveLab v0.3\par}
+  \vspace{0.6cm}
+  {\Large El efecto base de Hughes: texturas, pasillo e inversión por $1/z$\par}
+  \vspace{1.2cm}
+  {\large Documento \emph{literate programming}: el código del release explicado\\ en orden de lectura\par}
+  \vfill
+  {\normalsize Proyecto final de Computación Visual Interactiva (Uniandes)\\
+   Código y documento escritos con Claude Code para Santiago\par}
+  \vspace{1cm}
+\end{titlepage}
+
+\tableofcontents
+
+% ======================================================================
+\chapter{Cómo leer este documento}
+\label{cap:leer}
+
+Este documento reemplaza la lectura del \emph{diff} de v0.3. Cada bloque de
+código que aparece aquí está citado \textbf{del archivo real}: arriba a la
+derecha de cada listado dice de qué archivo sale y en qué líneas está. Si el
+código cambia, el documento cambia con él al volver a compilarlo
+(\archivo{docs/literate/compilar.sh}).
+
+El código no aparece en el orden del archivo sino en el orden en que conviene
+leerlo: primero la idea, después el dato que la sostiene, después la función
+que la usa.
+
+% La ruta corta y la completa se terminan de escribir en R15.
+
+% ======================================================================
+\chapter{El pipeline en una página}
+\label{cap:pipeline}
+
+La app hace lo mismo desde v0.2; v0.3 cambia la escena de entrada y agrega
+una segunda forma de invertir.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    caja/.style={draw=marco, thick, rounded corners=3pt, fill=fondocodigo,
+                 align=center, font=\sffamily\small, minimum height=1.3cm, text width=2.5cm},
+    flecha/.style={-{Stealth[length=3mm]}, thick, color=marco},
+    nota/.style={font=\sffamily\scriptsize, color=comentario, align=center, text width=2.7cm}]
+  \node[caja] (escena) {Escena 3D\\{\scriptsize objetos + materiales}};
+  \node[caja, right=0.7cm of escena] (fotos) {Fotos desde C\\{\scriptsize color, distancia, ID}};
+  \node[caja, right=0.7cm of fotos] (pieza) {Pieza\\{\scriptsize rejilla con $d'$}};
+  \node[caja, right=0.7cm of pieza] (visor) {Visor\\{\scriptsize $\theta$, paredes}};
+  \draw[flecha] (escena) -- (fotos);
+  \draw[flecha] (fotos) -- (pieza);
+  \draw[flecha] (pieza) -- (visor);
+  \node[nota, below=0.25cm of escena] {\textbf{v0.3:} texturas, pasillo};
+  \node[nota, below=0.25cm of fotos] {la foto de color sale texturizada};
+  \node[nota, below=0.25cm of pieza] {\textbf{v0.3:} espacio distancia o $1/z$};
+  \node[nota, below=0.25cm of visor] {sin cambios};
+\end{tikzpicture}
+\caption{El pipeline. Las fotos se toman una vez al arrancar; la pieza se recalcula cuando cambian la estrategia, $s$ o el espacio.}
+\end{figure}
+
+\begin{enumerate}
+  \item \textbf{Escena $\to$ fotos.} Una cámara fija C toma tres fotos de $N\times N$
+    ($N = 1024$): el color, la distancia radial $d$ de C a cada punto visible y
+    el ID del objeto.
+  \item \textbf{Fotos $\to$ rejilla.} Cada píxel es un vértice. Los índices de la
+    malla dependen solo de $N$.
+  \item \textbf{Rejilla $\to$ pieza.} Cada vértice se mueve sobre su propio rayo,
+    de la distancia $d$ a una distancia nueva $d'$, de modo que lo cercano
+    quede lejos y viceversa. Como no sale de su rayo, desde C la pieza se ve
+    igual que la escena.
+  \item \textbf{Pieza $\to$ visor.} Se mira la pieza desde otros puntos, con la foto
+    de color pegada. Al moverse, el relieve invertido hace que la escena
+    parezca girar al revés: esa es la ilusión.
+\end{enumerate}
+
+% ======================================================================
+\chapter{R11 — Texturas en la escena}
+\label{cap:texturas}
+
+\section{La idea}
+
+Las reverspectivas de Hughes funcionan porque están \emph{pintadas} con
+perspectiva: baldosas, ladrillos, ventanas, todas con líneas que fugan hacia
+un punto. La pieza de este proyecto ya hereda el color de la foto de C, así
+que basta con que la escena tenga texturas: la foto de color sale con
+baldosas y ladrillos, y la pieza los hereda sin trabajo extra.
+
+Para pegar una imagen sobre un triángulo hacen falta tres cosas, y el capítulo
+sigue ese orden:
+
+\begin{enumerate}
+  \item cada vértice tiene que decir qué punto de la imagen le toca (su
+    \emph{UV});
+  \item el shader tiene que saber si el objeto lleva textura y cuántas veces
+    repetirla (dos campos nuevos en \codigo{Uniforms});
+  \item hay que cargar la imagen a la GPU y leerla bien, sin moiré.
+\end{enumerate}
+
+\section{Cada vértice dice qué punto de la imagen le toca}
+
+\begin{conceptos}
+  \concepto{uv}{UV (coordenadas de textura)} Dos números $(u, v)$ por vértice
+    que dicen qué punto de la imagen cae en ese vértice. $(0,0)$ es la esquina
+    superior izquierda de la imagen y $(1,1)$ la inferior derecha. Entre los
+    vértices, la GPU interpola la UV igual que interpola la normal; así cada
+    píxel del triángulo sabe qué punto de la imagen le toca.
+  \concepto{atributo}{Atributo de vértice} Cada dato por vértice (posición,
+    normal, UV) es un \emph{atributo}. En el shader se marca con
+    \codigo{[[attribute(n)]]}; el número $n$ dice de dónde lo saca Metal en el
+    \emph{vertex descriptor}, que tiene el offset (en qué byte empieza dentro
+    del vértice) y el stride (cuántos bytes mide un vértice completo).
+  \concepto{memorylayout}{\codigo{MemoryLayout}} Una herramienta de Swift que
+    mide tipos: \codigo{MemoryLayout<T>.stride} es cuánto ocupa un \codigo{T}
+    en un arreglo y \codigo{.offset(of: \textbackslash.campo)} en qué byte
+    empieza un campo. Mide lo que el compilador hizo de verdad, incluidos los
+    huecos de alineación.
+\end{conceptos}
+
+ModelIO ya genera UVs en sus planos, cajas y esferas: de 0 a 1 en cada cara.
+Antes de cambiar nada se midió qué produce (con un programa aparte): posición
+en el byte 0, normal en el 12, UV en el 24 y 32 bytes por vértice. El layout
+del proyecto le pide exactamente eso, pero en vez de escribir 12, 24 y 32 a
+mano los mide de un struct espejo:
+
+\fragmento{vertice-escena}
+
+Por qué tuplas y no \codigo{SIMD3<Float>}: un \codigo{SIMD3<Float>} ocupa 16
+bytes, no 12, porque Swift lo alinea como si fuera de cuatro floats. En la
+bitácora de v0.2 esto ya apareció en el buffer de posiciones de la pieza. Si
+el struct espejo usara \codigo{SIMD3}, \codigo{MemoryLayout} diría que la
+normal empieza en el byte 16, y Metal leería la UV corrida: la textura
+saldría estirada o de un solo color. Las tuplas de \codigo{Float} no tienen
+relleno, así que miden lo mismo que el formato \codigo{.float3} de Metal.
+
+Con esas medidas se arma el descriptor que ModelIO usa para reordenar las
+mallas:
+
+\fragmento{vertex-layout}
+
+Y una función para que toda escena suba sus mallas igual. Asignar
+\codigo{vertexDescriptor} no solo reinterpreta los datos: ModelIO los
+\emph{reordena} al formato pedido. En Debug se comprueba que el buffer
+resultante mida lo esperado (vértices × 32 bytes):
+
+\fragmento{a-metal}
+
+En el shader, el vértice gana el atributo 2, y \codigo{VertexOut} lleva la UV
+hasta el fragment shader (el rasterizador la interpola sola):
+
+\fragmento{vertex-in}
+
+\section{Un solo loop de dibujo para el visor y las fotos}
+
+En v0.2 había dos copias del loop que dibuja los objetos: una en el
+\codigo{Renderer} (pantalla) y otra en \codigo{PasadaFotos} (fotos de C). Era
+deuda permitida mientras las copias fueran idénticas. Ahora las dos tienen
+que enlazar la textura de cada objeto, y si una lo hace y la otra no, la
+pantalla y la foto de color dejan de coincidir. Por eso se extrajo una sola
+función:
+
+\fragmento{dibujar-objetos}
+
+\begin{conceptos}
+  \concepto{extension}{\codigo{extension}} Agrega métodos a un tipo existente
+    desde otro archivo. \codigo{Escena} está definida en
+    \archivo{Scene/ObjetoEscena.swift}, pero su método de dibujo vive en
+    \archivo{Rendering/}, junto al resto del código que toca Metal. Para
+    quien la usa es igual: \codigo{escena.dibujarObjetos(...)}.
+  \concepto{setfragmenttexture}{\codigo{setFragmentTexture(\_:index:)}} Enlaza
+    una textura al índice $n$ del fragment shader, el que el shader declara
+    con \codigo{[[texture(n)]]}. Con \codigo{nil} se deja el índice vacío.
+    Es como inyectar una dependencia por posición en vez de por nombre.
+\end{conceptos}
+
+Quien llama sigue eligiendo el pipeline: el visor usa \codigo{fs\_main}
+(Blinn-Phong a la pantalla) y las fotos usan \codigo{fs\_fotos} (color,
+distancia e ID a tres texturas). Los dos leen la textura en el índice 0, así
+que el mismo enlace sirve para los dos.
+
+\section{Dos campos nuevos en \texttt{Uniforms}, iguales en Swift y en Metal}
+
+El shader necesita saber, por objeto, si hay textura y cuántas veces
+repetirla. Eso va en \codigo{Uniforms}, el struct que se sube una vez por
+objeto.
+
+\begin{conceptos}
+  \concepto{bytebyte}{La regla de \codigo{Uniforms}: coincidir byte a byte}
+    Swift llena un struct en memoria y Metal lo lee con \emph{su propia}
+    definición del struct. La GPU no sabe de nombres de campos: lee el byte
+    152 porque su definición dice que ahí está \codigo{uvEscala}. Si los dos
+    lados no tienen los mismos campos, en el mismo orden, con los mismos
+    tamaños y la misma alineación, el shader lee basura. Por eso los dos
+    lados se cambian en el mismo commit. Es como un contrato de API entre
+    dos servicios, solo que sin JSON que avise del error: el error se ve
+    como colores raros.
+  \concepto{alineacion}{Alineación} Un tipo de 8 bytes (\codigo{float2},
+    \codigo{SIMD2<Float>}) tiene que empezar en un byte múltiplo de 8. Si no
+    cabe justo, el compilador deja un hueco antes. Y el struct entero mide un
+    múltiplo de su campo más alineado (16, por las matrices): por eso
+    \codigo{Uniforms} \emph{ocupa} 164 bytes pero su \codigo{stride} es 176.
+  \concepto{staticassert}{\codigo{static\_assert}} Una comprobación que hace
+    el \emph{compilador} del shader: si la condición es falsa, no compila. Se
+    usa para fijar el tamaño de \codigo{Uniforms}.
+\end{conceptos}
+
+El lado de Swift. Los tamaños se midieron con \codigo{MemoryLayout}: el
+offset de \codigo{uvEscala} es 152 (justo después de \codigo{objetoID}, que
+termina en 152, y 152 es múltiplo de 8: no hay hueco), el de
+\codigo{usaTextura} es 160, y el stride es 176.
+
+\fragmento{uniforms-swift}
+
+\codigo{usaTextura} es \codigo{UInt32} y no \codigo{Bool}, por la misma
+razón que los interruptores de \codigo{PiezaUniforms} en v0.2: con 4 bytes en
+los dos lados no hay que pensar en cómo acomoda cada compilador un campo de
+1 byte ni qué relleno pone después.
+
+El lado de Metal, con el \codigo{static\_assert} que impide compilar si
+alguien cambia un lado y no el otro (el \codigo{Renderer} hace lo mismo en
+Swift con un \codigo{assert} en Debug):
+
+\fragmento{uniforms-metal}
+
+\section{Leer la textura en el shader}
+
+\begin{conceptos}
+  \concepto{texture2d}{\codigo{texture2d<float>}} Una imagen 2D que el shader
+    puede leer. \codigo{<float>} dice que cada canal se lee como un número
+    real entre 0 y 1 (para enteros, como la foto de ID, se usa
+    \codigo{<ushort>}).
+  \concepto{sampler}{Sampler (muestreo)} Las reglas para leer una textura en
+    una UV cualquiera: qué hacer fuera de $[0,1]$ y cómo mezclar los texels
+    vecinos. \codigo{textura.sample(muestreo, uv)} devuelve el color.
+  \concepto{texel}{Texel} Un píxel de una textura. Se dice texel para no
+    confundirlo con los píxeles de la pantalla: casi nunca coinciden uno a uno.
+  \concepto{mipmap}{Mipmap} Copias reducidas de la textura (la mitad, la
+    cuarta parte…, hasta $1\times1$), calculadas una vez al cargarla. Cuando
+    un píxel de la pantalla cubre muchos texels (un piso lejano), la GPU lee
+    de la copia reducida, que ya tiene esos texels promediados. Sin mipmaps
+    lee un solo texel de los muchos que cubre, casi al azar, y aparece el
+    \textbf{moiré}: ondas y parpadeo en patrones repetidos como baldosas.
+  \concepto{anisotropia}{Anisotropía} En un piso visto de lado, un píxel cubre
+    un trozo de textura largo y angosto, no un cuadrado. El mipmap solo sabe
+    de cuadrados: elige uno grande para cubrir el largo y el piso se ve
+    borroso. Con anisotropía $8$, la GPU hace hasta 8 lecturas a lo largo del
+    trozo y mantiene el detalle.
+  \concepto{constexpr}{\codigo{constexpr sampler}} Un sampler que se crea al
+    compilar el shader, en vez de con un \codigo{MTLSamplerState} desde Swift.
+    Para un sampler que nunca cambia es lo más simple.
+\end{conceptos}
+
+El sampler de la escena. Cada opción es una línea; el comentario dice por qué
+está:
+
+\fragmento{muestreo-escena}
+
+\codigo{sombrear} es la función de Blinn-Phong que comparten la pantalla y la
+foto de color. Ahora recibe la textura y el sampler, y el color base sale de
+la textura si el objeto la tiene:
+
+\fragmento{sombrear}
+
+Línea por línea lo nuevo:
+
+\begin{itemize}
+  \item \codigo{uniforms.usaTextura != 0 ? … : …}: el mismo operador ternario
+    de Java o TypeScript. Con textura, el color base es el texel; sin
+    textura, el \codigo{baseColor} de siempre.
+  \item \codigo{in.uv * uniforms.uvEscala}: multiplica la UV interpolada por el
+    número de repeticiones. Con \codigo{uvEscala = (4, 4)}, la UV de la cara
+    va de 0 a 4, y como el sampler tiene \codigo{address::repeat}, la imagen
+    se repite 4 veces por lado.
+  \item \codigo{.rgb}: el sampler devuelve 4 canales; se usan 3.
+  \item El resto no cambió: la luz multiplica al color base, venga de donde
+    venga. Por eso la textura recibe sombras e iluminación como antes el color
+    plano.
+\end{itemize}
+
+Los dos fragment shaders que usan \codigo{sombrear} declaran la textura en
+el índice 0 y le pasan el mismo sampler:
+
+\fragmento{fs-main}
+\fragmento{fs-fotos}
+
+\section{Cargar la imagen a la GPU}
+
+\begin{conceptos}
+  \concepto{mtktextureloader}{\codigo{MTKTextureLoader}} La clase de MetalKit
+    que lee una imagen (JPG, PNG…) y crea una \codigo{MTLTexture}. Opciones
+    útiles: generar los mipmaps, cómo interpretar el color y dónde guardar la
+    textura (\codigo{.private}: solo la GPU la lee).
+  \concepto{srgb}{sRGB y espacio gamma} Las imágenes guardan el color
+    ``comprimido'' con una curva (gamma) para que los oscuros tengan más
+    precisión. Si una textura se carga \emph{como sRGB}, la GPU deshace la
+    curva al leerla y el shader recibe luz lineal; el destino tendría que
+    volver a aplicar la curva al escribir. En este proyecto ningún destino lo
+    hace (\codigo{bgra8Unorm}, \codigo{rgba8Unorm}), así que todo trabaja en
+    gamma, y la textura tiene que entrar igual: \codigo{.SRGB: false}.
+  \concepto{bundle}{Bundle y carpeta sincronizada} El \emph{bundle} es la
+    carpeta \archivo{ReverspectiveLab.app}: código compilado más recursos.
+    Xcode copia al bundle todo lo que no es código dentro de una carpeta
+    sincronizada del target. Los JPG viven en
+    \archivo{ReverspectiveLab/Recursos/Texturas/} y por eso entran;
+    \archivo{docs/} y el README están fuera y no entran.
+  \concepto{caseiterable-tabla}{Enum como tabla} Un \codigo{enum} con
+    propiedades calculadas por \codigo{switch} funciona como una tabla: cada
+    caso tiene su archivo y su tamaño. Agregar una textura es un caso más y
+    el compilador obliga a llenar todas sus columnas.
+\end{conceptos}
+
+Primero, la tabla de texturas. Además del archivo guarda cuánto mide la
+textura en el mundo (lo da Poly Haven): con eso se elige \codigo{uvEscala} sin
+adivinar, y los ladrillos miden lo mismo en caras de largos distintos (se usa
+en el pasillo, capítulo~\ref{cap:pasillo}).
+
+\fragmento{textura-enum}
+
+Después, el cargador. Guarda cada textura cargada para no leerla dos veces:
+
+\fragmento{texturas-cargador}
+
+La decisión que más importa aquí es \codigo{.SRGB: false}. Con
+\codigo{true}, MetalKit marcaría la textura como sRGB y la GPU la
+``linealizaría'' al leerla: un gris de 0.5 en el JPG llegaría al shader como
+0.21. Como el destino no vuelve a aplicar la curva, ese 0.21 se escribiría
+tal cual y las texturas saldrían oscuras al lado de los colores planos de
+siempre, que también están en gamma. Pasar todo el pipeline a lineal es más
+correcto en teoría, pero cambiaría todos los colores de v0.2 y la
+comparación con las capturas anteriores. Se deja anotado como decisión.
+
+Por último, el piso de la escena de prueba usa la baldosa. El piso mide
+8~m y la baldosa 2~m, así que \codigo{uvEscala} es 4 en cada eje.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\linewidth]{../img/r11-piso-texturizado.png}
+\caption{La escena de prueba con el piso texturizado. La miniatura ``Color'' (abajo a la izquierda) es la foto de C: ya sale con las baldosas, y la pieza las hereda.}
+\end{figure}
+
+\begin{comprobar}
+\begin{itemize}
+  \item \textbf{Autoprueba} (Debug, panel ``Datos''): sigue en $\checkmark$ 6/6. La más
+    importante es ``Pieza desde C = foto de color'', que da 0.00/255: la pieza
+    texturizada vista desde C es idéntica a la foto.
+  \item \textbf{Validación de Metal}: correr en Debug sin errores de API
+    Validation. Un \codigo{Uniforms} de tamaño distinto en un lado ni
+    siquiera compila (\codigo{static\_assert}).
+  \item \textbf{En la app}: la miniatura ``Color'' muestra las baldosas. Al
+    orbitar, el piso lejano no hace moiré (mipmaps + anisotropía).
+  \item \textbf{En el bundle}: \archivo{ReverspectiveLab.app/Contents/Resources/}
+    tiene solo los cuatro JPG y \archivo{default.metallib}.
+\end{itemize}
+\end{comprobar}
+
+\end{document}

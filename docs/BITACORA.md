@@ -529,6 +529,32 @@ se comparan porcentajes medidos con el mismo N (la tabla de R6 era con 256).
 
 ---
 
+## R11 — Texturas en la escena (v0.3)
+
+**Qué se hizo**
+
+- UV en el formato de vértices (atributo 2), con offsets y stride medidos
+  con `MemoryLayout` (0, 12, 24; stride 32), iguales a lo que da ModelIO.
+- `Uniforms` ganó `uvEscala` y `usaTextura` en Swift y en Metal (stride 176,
+  fijado con `static_assert` en el shader y `assert` en Debug).
+- `sombrear` lee la textura con un sampler `repeat` + lineal + mipmaps
+  lineales + anisotropía 8. La usan `fs_main` y `fs_fotos`: la foto de color
+  sale texturizada.
+- `Texturas` carga los JPG con `MTKTextureLoader` (`.generateMipmaps: true`,
+  `.SRGB: false`). Cuatro texturas CC0 de Poly Haven en
+  `Recursos/Texturas/`; solo ellas y el metallib entran al bundle.
+- El loop de dibujo duplicado pasó a `Escena.dibujarObjetos` (deuda de v0.2).
+- El piso de la escena de prueba tiene baldosa. Autoprueba 6/6, pieza desde
+  C 0.00/255, sin errores de validación de Metal.
+
+**Decisión:** `.SRGB: false` porque todo el pipeline trabaja en gamma
+(drawable `bgra8Unorm` y foto `rgba8Unorm`, ninguno sRGB). Cargar como sRGB
+oscurecería las texturas al lado de los colores planos.
+
+**Dónde está explicado:** PDF, capítulo "R11 — Texturas en la escena".
+
+---
+
 ## Desviaciones
 
 - **R4.5 compara solo el interior de la imagen.** Contando todos los píxeles
@@ -575,6 +601,17 @@ se comparan porcentajes medidos con el mismo N (la tabla de R6 era con 256).
   estrategias de inversión.md`) también estaban sin commit y el documento no
   decía qué hacer con ellas. Se commitearon: borrarlas perdía trabajo y
   dejarlas fuera no cumplía "`main` limpio".
+- **§5, fragmentos de código en el PDF.** Con XeLaTeX, `listings` no maneja
+  caracteres fuera de Latin-1 (θ, →, ·, −, ✓…): los imprime en otro orden
+  ("2θ" sale "θ2") y hasta escribe los de las líneas que se salta, así que
+  `\lstinputlisting` con `rangebeginprefix` no sirve tal cual. Las marcas en
+  el código son las pedidas (`// lp> nombre` … `// lp< nombre`), pero las
+  saca un script (`docs/literate/fragmentos.swift`, lo corre `compilar.sh`)
+  que escapa esos caracteres para `listings`. La regla se mantiene: el
+  código se cita del archivo real, nunca copiado a mano. De paso, cada
+  listado muestra su archivo y sus líneas reales.
+- **R11.6: una cuarta textura** (Square Tiles 03, para el techo del
+  pasillo), además de las tres pedidas.
 
 ---
 

@@ -13,3 +13,7 @@ build/
 
 # Esquemas compartidos de Xcode: se quedan locales
 xcshareddata/
+
+# Documento literate: el PDF y los intermedios se generan con compilar.sh
+docs/literate/build/
+docs/literate/*.pdf

@@ -8,18 +8,31 @@
 import MetalKit
 import simd
 
+// lp> uniforms-swift
 /// Uniforms por objeto, subidos una vez por objeto en el loop de draw.
 ///
 /// `modelMatrix` viaja aparte de `mvpMatrix` porque `vs_main` la necesita
 /// sin proyectar: con ella pasa posición y normal a world space, que es
 /// donde `fs_main` calcula la iluminación.
+///
+/// Tiene que coincidir **byte a byte** con `Uniforms` de Shaders.metal: la
+/// GPU no sabe de nombres, lee offsets. Medido con `MemoryLayout`: `uvEscala`
+/// en el byte 152, `usaTextura` en el 160, stride 176. El shader tiene un
+/// `static_assert` con el mismo 176.
 struct Uniforms {
     var modelMatrix: simd_float4x4
     var mvpMatrix: simd_float4x4
     var baseColor: SIMD4<Float>
     var shininess: Float
     var objetoID: UInt32    // UInt32 y no UInt16: tiene que medir lo mismo que `uint` en Metal
+    /// Cuántas veces se repite la textura a lo largo de la cara (u, v).
+    var uvEscala: SIMD2<Float>
+    /// 1 si el color base sale de la textura, 0 si sale de `baseColor`.
+    /// `UInt32` y no `Bool`, como en `PiezaUniforms`: 4 bytes en los dos
+    /// lados, sin depender de cómo acomoda cada compilador un campo de 1 byte.
+    var usaTextura: UInt32
 }
+// lp< uniforms-swift
 
 /// Uniforms globales de la escena, subidos una sola vez por frame (buffer
 /// distinto al de `Uniforms`, índice 2) — no dependen de qué objeto se esté
@@ -101,6 +114,9 @@ final class Renderer: NSObject, MTKViewDelegate {
         // tiene que declarar las mismas muestras (`rasterSampleCount`).
         vista.sampleCount = 4
         
+        // El mismo tamaño que el `static_assert` de Shaders.metal.
+        assert(MemoryLayout<Uniforms>.stride == 176, "Uniforms no coincide con Shaders.metal")
+
         self.escena = try! EscenaPrueba.crear(device: device)
         self.fotos = FotosC(device: device)
         self.pasadaFotos = PasadaFotos(device: device, library: library,
@@ -285,7 +301,7 @@ final class Renderer: NSObject, MTKViewDelegate {
                           interruptores: interruptores)
         case .escena:
             encoder.setRenderPipelineState(pipelineState)
-            dibujarEscena(encoder: encoder, viewProjection: viewProjection)
+            escena.dibujarObjetos(encoder: encoder, viewProjection: viewProjection)
         }
 
         // Al final, porque cambia el viewport del encoder.
@@ -303,32 +319,6 @@ final class Renderer: NSObject, MTKViewDelegate {
             .commit()
     }
     
-    /// Dibuja los objetos de la escena con Blinn-Phong, cada uno con sus
-    /// uniforms. Es la misma idea que el loop de `PasadaFotos.tomar`
-    /// (deuda conocida: está duplicado).
-    private func dibujarEscena(encoder: MTLRenderCommandEncoder, viewProjection: simd_float4x4) {
-        for obj in escena.objetos {
-            var uniforms = Uniforms(modelMatrix: obj.modelo,
-                                    mvpMatrix: viewProjection * obj.modelo,
-                                    baseColor: obj.color,
-                                    shininess: 32,
-                                    objetoID: UInt32(obj.id))
-            encoder.setVertexBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
-            encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
-
-            let vb = obj.malla.vertexBuffers[0]
-            encoder.setVertexBuffer(vb.buffer, offset: vb.offset, index: 0)
-
-            for submesh in obj.malla.submeshes {
-                encoder.drawIndexedPrimitives(type: submesh.primitiveType,
-                                              indexCount: submesh.indexCount,
-                                              indexType: submesh.indexType,
-                                              indexBuffer: submesh.indexBuffer.buffer,
-                                              indexBufferOffset: submesh.indexBuffer.offset)
-            }
-        }
-    }
-
     /// Traduce un gesto a la cámara del visor. Las sensibilidades viven aquí
     /// y no en VistaMetal, que solo sabe de dispositivos.
     func aplicar(_ gesto: GestoCamara) {
