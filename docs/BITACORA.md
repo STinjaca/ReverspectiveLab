@@ -876,6 +876,51 @@ pregunta de investigación es justamente a qué θ lo reporta la gente.
 
 ---
 
+## R23 — Pasada de interfaz (v0.4)
+
+Pedido: el panel "se movía" con los números, mostraba demasiado a la vez,
+las miniaturas tapaban la ilusión y el selector de espacio sobraba.
+
+**Diagnóstico**
+
+- Los números iban dentro de los títulos (`"s = 1,00"`): cada cifra cambiaba
+  el ancho de la fila. Y había filas que aparecían o desaparecían según la
+  vista (la sección Malla, θ′/θ, s_orden): todo lo de abajo saltaba.
+- Todo tenía el mismo peso: lo que se toca a cada rato (vista, s) competía
+  con lo que es para revisar (pivotes, % recortados, autoprueba).
+- Las miniaturas, de 160 pt, ocupaban la parte de abajo del visor, sobre la
+  pieza.
+
+**Qué se hizo**
+
+- **Barra de herramientas:** selector de escena (cambio en vivo: la vista
+  Metal se recrea con `.id(escena)`, con un aviso mientras se toman las
+  fotos), vista (⌘1/⌘2/⌘3), Ir a C (⌘0), reiniciar órbita, Fotos de C (⇧⌘F) e
+  inspector (⌥⌘I).
+- **Indicador sobre el visor** (`IndicadorVisor`): θ, θ′ y una píldora con el
+  estado de la ilusión (`EstadoIlusion`: se sostiene, se rompe, cuadro
+  plano, escena real). Es lo que se mira mientras se orbita.
+- **Inspector de ancho fijo** (`.inspector`, 320 pt): Inversión (s), Medidor
+  y Capas arriba; "Ajustes avanzados" y "Diagnóstico" plegados (se recuerda
+  si están abiertos). Lo que no aplica a la vista activa se desactiva, no
+  desaparece.
+- **Componentes** (`Componentes.swift`): `ValorNumerico` (columna de ancho
+  fijo, dígitos tabulares, sin "−0,0"), `FilaDeslizador`, `FilaDato`,
+  `PildoraIlusion`.
+- **Sin selector de espacio:** la pieza invierte en 1/z. La autoprueba que
+  antes revisaba "1/z desde C" ahora revisa el otro espacio (distancia), así
+  los dos siguen cubiertos. `--espacio Distancia` para comparar.
+- **Fotos de C** apagadas por defecto y más chicas (120 pt); `--fotos` al
+  arrancar.
+- Ventana de 1440 × 900 que no crece sola (`.windowResizability(.contentMinSize)`):
+  al recrear la vista Metal la ventana se agrandaba más allá de la pantalla.
+
+**Verificado:** Debug y Release sin advertencias, `swift test` (59), 9/9 en
+el arranque, cambio de escena en vivo (pasillo → cubo, con su autoprueba y
+el visor de vuelta en C).
+
+---
+
 ## Desviaciones
 
 - **R4.5 compara solo el interior de la imagen.** Contando todos los píxeles
@@ -975,7 +1020,7 @@ pregunta de investigación es justamente a qué θ lo reporta la gente.
 
 1. Correr en Debug (⌘R). La consola muestra la autoprueba (**9/9**) y, unos
    segundos después, la línea del medidor (θ_max del pasillo: ±7°).
-2. **Vista: Pieza (malla)** + **Ir a C**: idéntica al pasillo. Mover `s` de
+2. **Pieza (malla)** (⌘3) + **Ir a C** (⌘0): idéntica al pasillo. Mover `s` de
    −1 a 1: desde C no cambia nada.
 3. Orbitar ±10° con `s = 1`: la pirámide, con las texturas originales.
    Bajar `s` hacia 0: la pieza se aplana hacia un cuadro.
@@ -986,7 +1031,8 @@ pregunta de investigación es justamente a qué θ lo reporta la gente.
    **Solo lo que ve C** apagado (en la calle): aparece lo escondido.
 6. **Medidor de ilusión:** θ′ con signo contrario a θ ("te sigue"), el error
    en grados y θ_max. Mover el umbral.
-7. `--escena cubo`, `calle`, `esfera`, `cara`: lo mismo en cada geometría.
+7. Cambiar de escena en la barra de herramientas (cubo, calle, esfera,
+   cara): lo mismo en cada geometría.
 8. **Pieza (foto)** orbitada de lado: apagar "Mipmaps en la foto" y ver el
    moiré en las baldosas.
 

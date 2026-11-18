@@ -70,11 +70,14 @@ compilar: <https://claude.ai/artifact/ELaTJZqCt9jnD8L9SRK6p4>.
 
 - **Pasillo** (por defecto): piso de baldosa, paredes de ladrillo, techo de
   baldosa y una puerta al fondo. Un solo objeto con cinco materiales.
-- **Prueba** (la de v0.2: esfera, cubo y piso, ahora con baldosa): se elige
-  con el argumento de lanzamiento `--escena prueba`.
-- **Cubo**, **calle**, **esfera** y **cara** (v0.4): `--escena cubo`, etc.
+- **Cubo de esquina**, **calle**, **esfera** y **cara** (v0.4).
+- **Prueba** (la de v0.2: esfera, cubo y piso, ahora con baldosa).
 
-Para pasar el argumento en Xcode: Product → Scheme → Edit Scheme → Run →
+La escena se cambia en vivo con el selector de la barra de herramientas
+(vuelve a tomar las fotos desde C). También se puede elegir al arrancar con
+`--escena cubo` (o `calle`, `esfera`, `cara`, `prueba`).
+
+Para pasar un argumento en Xcode: Product → Scheme → Edit Scheme → Run →
 Arguments → "Arguments Passed On Launch" → `+` → `--escena prueba`. En la
 terminal:
 
@@ -83,8 +86,10 @@ open path/to/ReverspectiveLab.app --args --escena prueba
 ```
 
 Otros argumentos, útiles para capturas repetibles: `--vista pieza` o
-`--vista malla`, `--orbita 10` (grados alrededor de P), `--espacio 1/z`,
-`--s 0.5` (de −1 a 1) y `--debug todo` (todas las capas del modo debug).
+`--vista malla`, `--orbita 10` (grados alrededor de P), `--s 0.5` (de −1 a
+1), `--debug todo` (todas las capas del modo debug) y `--fotos` (las fotos
+de C en el visor). La pieza invierte en 1/z; para comparar con el espacio
+de v0.2: `--espacio Distancia`.
 
 ## Requisitos
 
@@ -103,8 +108,8 @@ swift test
 ```
 
 O abrir `ReverspectiveLab.xcodeproj` en Xcode y correr (⌘R). En Debug, la
-consola muestra la autoprueba de arranque (7 chequeos); el panel también la
-muestra.
+consola muestra la autoprueba de arranque (9 chequeos); el inspector también
+la muestra, en "Diagnóstico".
 
 ```sh
 # El documento literate (PDF en docs/literate/, necesita XeLaTeX)
@@ -117,9 +122,15 @@ docs/literate/compilar.sh
   arrastrar. La órbita gira alrededor del centro de la pieza (P).
 - **Desplazar:** Shift + dos dedos, o Shift + botón central y arrastrar.
 - **Zoom:** pellizco en el trackpad, o rueda del mouse.
-- **Panel derecho:** vista (Escena / Pieza (foto) / Pieza (malla)), espacio
-  (Distancia / 1/z), estrategia y `s`, controles de la malla, capas del modo
-  debug, paredes, "Ir a C", medidor de ilusión y datos.
+- **Barra de herramientas:** la escena; la vista (⌘1 Escena, ⌘2 Pieza
+  (foto), ⌘3 Pieza (malla)); Ir a C (⌘0); reiniciar la órbita; Fotos de C
+  (⇧⌘F) e inspector (⌥⌘I).
+- **Sobre el visor:** θ (dónde está el visor), θ′ (dónde "cree" estar) y si
+  la ilusión se sostiene.
+- **Inspector:** `s`, el medidor de ilusión (error, θ_max, umbral y curva) y
+  las capas del modo debug. Plegados: los ajustes de cada vista (corrección
+  q, visibilidad, pivote, estrategia, mipmaps, paredes) y el diagnóstico
+  (pivotes, % de paredes y recortados, autoprueba).
 
 ## Estructura
 
