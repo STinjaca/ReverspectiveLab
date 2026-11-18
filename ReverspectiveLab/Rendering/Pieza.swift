@@ -13,11 +13,14 @@ struct VerticeFijo {
 }
 
 /// Interruptores de `fs_pieza` (buffer 0 del fragment). Tiene que medir
-/// lo mismo que el struct de Metal (8 bytes): si se cambia uno, se cambia
+/// lo mismo que el struct de Metal (12 bytes): si se cambia uno, se cambia
 /// el otro en el mismo commit.
 struct PiezaUniforms {
     var resaltarParedes: UInt32     // 0 o 1
     var marcarTraseras: UInt32      // 0 o 1
+    /// 1 = leer la foto con mipmaps (R19). Por defecto encendido: es lo
+    /// correcto; apagarlo es para ver el moiré.
+    var usarMipmaps: UInt32 = 1
 }
 
 final class Pieza {

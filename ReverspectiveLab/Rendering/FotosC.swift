@@ -23,9 +23,12 @@ struct FotosC {
     ///   la silueta en serrucho; 1024 se acerca a la resolución del visor.
     init(device: MTLDevice, tamaño: Int = 1024) {
         self.tamaño = tamaño
+        // Con mipmaps (R19): la pieza la lee desde ángulos en que un píxel
+        // de pantalla cubre muchos de la foto. Se dibuja en el nivel 0 y
+        // `PasadaFotos` genera los demás con un blit.
         self.color = Self.crearTextura(device: device, formato: .rgba8Unorm, tamaño: tamaño,
                                        usage: [.renderTarget, .shaderRead], storage: .shared,
-                                       nombre: "Foto color")
+                                       nombre: "Foto color", mipmaps: true)
         self.distancia = Self.crearTextura(device: device, formato: .r32Float, tamaño: tamaño,
                                            usage: [.renderTarget, .shaderRead], storage: .shared,
                                            nombre: "Foto distancia")
@@ -73,11 +76,12 @@ struct FotosC {
                                      tamaño: Int,
                                      usage: MTLTextureUsage,
                                      storage: MTLStorageMode,
-                                     nombre: String) -> MTLTexture {
+                                     nombre: String,
+                                     mipmaps: Bool = false) -> MTLTexture {
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: formato,
                                                                   width: tamaño,
                                                                   height: tamaño,
-                                                                  mipmapped: false)
+                                                                  mipmapped: mipmaps)
         descriptor.usage = usage
         descriptor.storageMode = storage
 

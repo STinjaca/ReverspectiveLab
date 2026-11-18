@@ -296,6 +296,7 @@ struct PiezaOut {
 struct PiezaUniforms {
     uint resaltarParedes;
     uint marcarTraseras;
+    uint usarMipmaps;       // R19: 1 = leer la foto con mipmaps
 };
 
 /// Vertex shader de la pieza: solo proyecta. Las posiciones ya están en el
@@ -338,8 +339,17 @@ fragment float4 fs_pieza(PiezaOut in [[stage_in]],
     if (in.valido < 0.999) {
         discard_fragment();
     }
+    // R19: cuando la pieza se ve de lado, un píxel de pantalla cubre muchos
+    // píxeles de la foto (las baldosas del fondo del pasillo quedan
+    // apretadas en la pared de la pirámide). Sin mipmaps se lee uno casi al
+    // azar y aparece moiré; con mipmaps se lee el promedio del nivel que
+    // corresponde. Desde C cada píxel cubre uno de la foto y se usa el
+    // nivel 0: la autoprueba no cambia.
     constexpr sampler lineal(filter::linear, address::clamp_to_edge);
-    float3 rgb = color.sample(lineal, in.uv).rgb;
+    constexpr sampler conMipmaps(filter::linear, mip_filter::linear, max_anisotropy(8),
+                                 address::clamp_to_edge);
+    float3 rgb = u.usarMipmaps != 0 ? color.sample(conMipmaps, in.uv).rgb
+                                    : color.sample(lineal, in.uv).rgb;
 
     if (u.resaltarParedes != 0 && in.pared > 0.0) {
         rgb = mix(rgb, float3(1.0, 0.0, 0.0), 0.6);     // 60 % rojo
