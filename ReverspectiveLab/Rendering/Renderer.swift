@@ -78,6 +78,15 @@ final class Renderer: NSObject, MTKViewDelegate {
     let pipelinePieza: MTLRenderPipelineState
     /// Pipeline de la pieza como malla (G0 → G1), para la pantalla.
     let pipelineMalla: MTLRenderPipelineState
+    /// Puntos de G0 que ve C, sacados de las fotos: las muestras del
+    /// medidor de ilusión (R21).
+    let muestrasIlusion: [SIMD3<Float>]
+    /// El medidor corre en una cola aparte: en Debug una medición tarda
+    /// decenas de ms y trabaría el visor. Cada pedido lleva un número; si
+    /// llega una respuesta vieja (ya se pidió otra), se descarta.
+    private let colaMedidor = DispatchQueue(label: "medidor-ilusion", qos: .userInitiated)
+    private var pedidoMedicion = 0, pedidoCurva = 0
+    private var claveMedicion: ClaveMedicion?, claveCurva: ClaveGuias?
     /// Las líneas del modo debug y con qué se armaron por última vez.
     let lineas: Lineas
     private var guiasDibujadas: ClaveGuias?
@@ -191,6 +200,8 @@ final class Renderer: NSObject, MTKViewDelegate {
                                                       formatoColor: vista.colorPixelFormat,
                                                       formatoProfundidad: vista.depthStencilPixelFormat,
                                                       muestras: vista.sampleCount)
+        self.muestrasIlusion = Self.muestrasDeLasFotos(fotosLeidas, rayos: rayos,
+                                                       origen: escena.camaraC.posicion)
         self.lineas = Lineas(device: device, library: library, formatoColor: vista.colorPixelFormat,
                              formatoProfundidad: vista.depthStencilPixelFormat, muestras: vista.sampleCount)
         super.init()
@@ -217,6 +228,7 @@ final class Renderer: NSObject, MTKViewDelegate {
                                                       homografia: homografia(s: 1), fotos: fotos,
                                                       leidas: fotosLeidas))
         Autoprueba.imprimir(chequeos)
+        imprimirMedidor()
         estado.autoprueba = chequeos
         #endif
     }
@@ -254,6 +266,87 @@ final class Renderer: NSObject, MTKViewDelegate {
                    inclinacion: estado.pivoteInclinacion * .pi / 180)
     }
     // lp< homografia-actual
+
+    // lp> muestras-ilusion
+    /// Un píxel de cada tantos de la foto (una rejilla de 20×20), llevado a
+    /// su punto 3D: C + rayo·distancia. Son puntos que C ve, de cualquier
+    /// escena, sin que la escena tenga que declararlos.
+    private static func muestrasDeLasFotos(_ leidas: FotosLeidas, rayos: [SIMD3<Float>],
+                                           origen: SIMD3<Float>) -> [SIMD3<Float>] {
+        // 20×20 basta: el error es un promedio y con más puntos casi no
+        // cambia (en la cara, a 10°: 0.99° con 400 muestras y 1.00° con
+        // 1681), pero el ajuste tarda 4 veces más.
+        let n = leidas.tamaño, paso = max(1, n / 20)
+        var puntos: [SIMD3<Float>] = []
+        for j in stride(from: paso / 2, to: n, by: paso) {
+            for i in stride(from: paso / 2, to: n, by: paso) {
+                let k = leidas.indice(i, j)
+                if leidas.id[k] != 0 { puntos.append(origen + rayos[k] * leidas.distancia[k]) }
+            }
+        }
+        return puntos
+    }
+    // lp< muestras-ilusion
+
+    // lp> actualizar-medidor
+    /// Pide una medición nueva si cambió el visor o la homografía, y una
+    /// curva nueva si cambió la homografía. Las dos se calculan en
+    /// `colaMedidor` y vuelven al hilo principal para escribir en `estado`.
+    private func actualizarMedidorSiCambio() {
+        let h = homografia(s: estado.parametros.s)
+        let visor = estado.camaraVisor
+        let camaraC = escena.camaraC, p = estado.puntoP, muestras = muestrasIlusion
+        let clave = ClaveMedicion(s: estado.parametros.s, giro: estado.pivoteGiro,
+                                  inclinacion: estado.pivoteInclinacion,
+                                  posicion: visor.posicion, objetivo: visor.objetivo)
+        if clave != claveMedicion {
+            claveMedicion = clave
+            pedidoMedicion += 1
+            let pedido = pedidoMedicion
+            colaMedidor.async { [weak self] in
+                let m = MedidorIlusion.medir(homografia: h, muestras: muestras, camaraC: camaraC, p: p, visor: visor)
+                DispatchQueue.main.async {
+                    guard let self, pedido == self.pedidoMedicion else { return }
+                    self.estado.medicion = m
+                }
+            }
+        }
+        let claveC = ClaveGuias(s: estado.parametros.s, giro: estado.pivoteGiro,
+                                inclinacion: estado.pivoteInclinacion, capas: [])
+        if claveC != claveCurva {
+            claveCurva = claveC
+            pedidoCurva += 1
+            let pedido = pedidoCurva
+            colaMedidor.async { [weak self] in
+                let curva = MedidorIlusion.barrido(homografia: h, muestras: muestras, camaraC: camaraC, p: p,
+                                                   rango: 30, paso: 2)
+                DispatchQueue.main.async {
+                    guard let self, pedido == self.pedidoCurva else { return }
+                    self.estado.curvaIlusion = curva
+                }
+            }
+        }
+    }
+    // lp< actualizar-medidor
+
+    #if DEBUG
+    /// Para la tabla de la bitácora (R21.4): θ_max con s = 1 y umbral 1°,
+    /// y el error a 10°. Una vez, al arrancar, en la cola del medidor (en
+    /// Debug el barrido tarda varios segundos y no debe trabar la ventana).
+    private func imprimirMedidor() {
+        let h = homografia(s: 1)
+        let muestras = muestrasIlusion, camaraC = escena.camaraC, p = estado.puntoP
+        colaMedidor.async {
+            let curva = MedidorIlusion.barrido(homografia: h, muestras: muestras, camaraC: camaraC,
+                                               p: p, rango: 30, paso: 1)
+            let (neg, pos) = MedidorIlusion.thetaMax(curva, umbral: 1)
+            let a10 = curva.min { abs($0.theta - 10) < abs($1.theta - 10) }!
+            func f(_ x: Float?) -> String { x.map { String(format: "%.0f°", $0) } ?? "> 30°" }
+            print(String(format: "Medidor (s = 1, umbral 1°): θ_max = −%@ / +%@; en θ = 10°: θ' = %.1f°, error %.2f° (%.1f px); %d muestras",
+                         f(neg), f(pos), a10.thetaAparente, a10.errorGrados, a10.errorPixeles, muestras.count))
+        }
+    }
+    #endif
 
     // lp> actualizar-guias
     /// Rehace los segmentos del modo debug si cambió algo de lo que
@@ -385,6 +478,8 @@ final class Renderer: NSObject, MTKViewDelegate {
             escena.dibujarObjetos(encoder: encoder, viewProjection: viewProjection)
         }
 
+        actualizarMedidorSiCambio()
+
         // Las guías van encima de todo (sin profundidad), antes de las
         // miniaturas para no taparlas.
         actualizarGuiasSiCambio()
@@ -436,4 +531,13 @@ private struct ClaveGuias: Equatable {
     let giro: Float
     let inclinacion: Float
     let capas: Set<CapaDebug>
+}
+
+/// De qué depende una medición de la ilusión: la homografía y el visor.
+private struct ClaveMedicion: Equatable {
+    let s: Float
+    let giro: Float
+    let inclinacion: Float
+    let posicion: SIMD3<Float>
+    let objetivo: SIMD3<Float>
 }

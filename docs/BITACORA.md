@@ -811,6 +811,56 @@ tapados. Orbitando, son la primera pista de que algo no cuadra.
 
 ---
 
+## R21 — Medidor de ilusión (v0.4)
+
+**La idea.** Ver G1 desde el visor V es ver G0 con la cámara `P' = P_V·H`.
+Se busca el observador **rígido** (con el ojo de verdad: misma apertura, sin
+sesgo) que mejor explica esa imagen de G0: un PnP resuelto con
+Gauss-Newton amortiguado sobre los 6 grados de libertad de la pose. Su
+posición es C' (θ' es su ángulo alrededor de P) y lo que queda sin explicar
+es el **error de ilusión**.
+
+**Qué se hizo**
+
+- `Core/MedidorIlusion.swift` (en `Double`): `medir`, `barrido`, `thetaMax`,
+  `visorOrbitado`. Dos arranques del ajuste (−θ y +θ); gana el de menor
+  error.
+- El ojo usa la convención de visión (x derecha, **y abajo**, z adelante).
+  Con y arriba el giro tiene determinante −1 y el ajuste busca un
+  observador reflejado (pasó en el prototipo del laboratorio web).
+- La primera versión usaba la pose de la descomposición RQ de P' como
+  respuesta y daba errores 10 veces mayores: la RQ "explica" parte del
+  efecto corriendo el punto principal. Refinar la pose con el ojo de
+  verdad lo corrige.
+- Renderer: 20×20 muestras sacadas de las fotos (puntos que ve C, en
+  cualquier escena). La medición y el barrido corren en una cola aparte; en
+  Debug una medición tarda décimas de segundo.
+- Panel: θ, θ', θ'/θ ("te sigue" si es negativo), error en grados y en
+  píxeles, umbral elegible, θ_max y la curva del error contra θ.
+- 5 pruebas nuevas (59 en total): sin error con s = −1 (θ' = θ) y en θ = 0;
+  con s = 1, θ' < 0 y el error crece con |θ|; menos error con s = 0.5;
+  θ_max es el primero que pasa el umbral y es simétrico.
+
+**θ_max predicho (s = 1, umbral 1° de ángulo visual, imagen de 1024 px con
+45° de apertura)**
+
+| Escena | θ_max | θ' en θ = 10° | Error en θ = 10° |
+|---|---|---|---|
+| pasillo | ±7° | −10.2° | 1.44° (32.9 px) |
+| calle | ±8° | −10.7° | 1.38° (31.3 px) |
+| prueba | ±9° | −9.5° | 1.21° (27.5 px) |
+| cubo | ±9° | −9.0° | 1.16° (26.5 px) |
+| esfera | ±9° | −6.9° | 1.13° (25.8 px) |
+| cara | ±11° | −2.9° | 0.99° (22.5 px) |
+
+Lectura: en las escenas con mucha profundidad (pasillo, calle) la escena
+gira casi tanto como el visor pero en sentido contrario (θ' ≈ −θ), y la
+ilusión se rompe antes. En la cara, que es casi plana, el error es menor y
+θ' es pequeño: la cara "sigue" poco. El umbral de 1° es una hipótesis; la
+pregunta de investigación es justamente a qué θ lo reporta la gente.
+
+---
+
 ## Desviaciones
 
 - **R4.5 compara solo el interior de la imagen.** Contando todos los píxeles
