@@ -861,6 +861,21 @@ pregunta de investigación es justamente a qué θ lo reporta la gente.
 
 ---
 
+## R22 — Cierre (v0.4)
+
+- README: qué hay de nuevo en v0.4, las capturas (pasillo como malla con el
+  punto de fuga físico; las cuatro geometrías), los argumentos nuevos y la
+  estructura.
+- Bitácora: la demo de v0.4 y el comando del tag.
+- Verificación: `swift test` (59), `xcodebuild` limpio en Debug y Release,
+  autoprueba 9/9 en las seis escenas y sin errores de validación de Metal.
+- **Pendiente de revisar a mano:** la sección "Medidor de ilusión" del panel
+  (la curva de Swift Charts). Compila y los valores salen bien por consola,
+  pero queda más abajo en el formulario y las capturas automáticas no
+  llegaron hasta ella.
+
+---
+
 ## Desviaciones
 
 - **R4.5 compara solo el interior de la imagen.** Contando todos los píxeles
@@ -955,6 +970,38 @@ pregunta de investigación es justamente a qué θ lo reporta la gente.
   la esfera en 0.60.
 
 ## Cómo correr la demo
+
+### v0.4 (G0 → G1)
+
+1. Correr en Debug (⌘R). La consola muestra la autoprueba (**9/9**) y, unos
+   segundos después, la línea del medidor (θ_max del pasillo: ±7°).
+2. **Vista: Pieza (malla)** + **Ir a C**: idéntica al pasillo. Mover `s` de
+   −1 a 1: desde C no cambia nada.
+3. Orbitar ±10° con `s = 1`: la pirámide, con las texturas originales.
+   Bajar `s` hacia 0: la pieza se aplana hacia un cuadro.
+4. **Modo debug:** con "Puntos de fuga físicos" se ve la punta de la
+   pirámide como una cruz, con las aristas del pasillo prolongadas hasta
+   ella. Encender "Planos del infinito y de fuga" y "Líneas de visión".
+5. **Corrección q** apagada: la textura se tuerce dentro de cada triángulo.
+   **Solo lo que ve C** apagado (en la calle): aparece lo escondido.
+6. **Medidor de ilusión:** θ′ con signo contrario a θ ("te sigue"), el error
+   en grados y θ_max. Mover el umbral.
+7. `--escena cubo`, `calle`, `esfera`, `cara`: lo mismo en cada geometría.
+8. **Pieza (foto)** orbitada de lado: apagar "Mipmaps en la foto" y ver el
+   moiré en las baldosas.
+
+Para crear el tag después de la prueba a mano:
+
+```sh
+git tag -a v0.4.0 -m "v0.4: G0 -> G1
+
+R16 homografía en el núcleo, R17 pieza como malla (posición homogénea,
+visibilidad contra la foto, luz pintada), R18 modo debug, R19 mipmaps en la
+foto, R20 cubo/calle/esfera/cara con texturas procedurales, R21 medidor de
+ilusión, R22 cierre. Desviaciones: R17.2 posición homogénea en vez de
+atributo/q; R20.3 chequeo z_min > D/2."
+```
+
 
 ### v0.3 (el pasillo)
 
