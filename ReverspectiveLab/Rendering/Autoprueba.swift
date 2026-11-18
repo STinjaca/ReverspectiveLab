@@ -230,6 +230,24 @@ enum Autoprueba {
     }
     // lp< revisar-malla
 
+    // lp> revisar-profundidades
+    /// R20.3: lo más cercano que ve C está más lejos que D/2, con D la
+    /// mediana de z. Si no, con la inversión global en 1/z y s = 1 algo
+    /// quedaría más cerca que el plano que se va al infinito: en la pieza de
+    /// la foto se recortaría, y en la malla no tendría imagen. El detalle
+    /// muestra z_min/D, para compararlo con el 0.6 de margen de R13.3.
+    static func revisarProfundidades(_ leidas: FotosLeidas, rayos: [SIMD3<Float>],
+                                     adelante: SIMD3<Float>, pivoteZ D: Float) -> Chequeo {
+        var zMin = Float.infinity
+        for k in leidas.id.indices where leidas.id[k] != 0 {
+            zMin = min(zMin, leidas.distancia[k] * simd_dot(rayos[k], adelante))
+        }
+        return Chequeo(nombre: "z_min > D/2 (en 1/z con s = 1 nada se va al infinito)",
+                       paso: zMin > D / 2,
+                       detalle: String(format: "z_min = %.3f, D = %.3f, z_min/D = %.3f", zMin, D, zMin / D))
+    }
+    // lp< revisar-profundidades
+
     static func imprimir(_ chequeos: [Chequeo]) {
         print("Autoprueba de arranque:")
         for chequeo in chequeos {

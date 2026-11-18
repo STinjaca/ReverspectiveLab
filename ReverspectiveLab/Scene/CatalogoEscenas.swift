@@ -27,10 +27,16 @@ struct ChequeosEsperados {
 enum CatalogoEscenas: String, CaseIterable {
     case prueba
     case pasillo
+    // v0.4: las geometrías nuevas.
+    case cubo
+    case calle
+    case esfera
+    case cara
 
     // lp> desde-argumentos
-    /// La escena que se pidió al lanzar la app: `--escena prueba` o
-    /// `--escena pasillo`. Sin el argumento, el pasillo.
+    /// La escena que se pidió al lanzar la app: `--escena prueba`,
+    /// `--escena cubo`, etc. (cualquier caso del enum). Sin el argumento, el
+    /// pasillo.
     ///
     /// `ProcessInfo.processInfo.arguments` trae el ejecutable y todo lo que
     /// se pasó al lanzarlo (en Xcode: Edit Scheme → Run → Arguments; en la
@@ -55,6 +61,10 @@ enum CatalogoEscenas: String, CaseIterable {
         switch self {
         case .prueba:  try EscenaPrueba.crear(device: device)
         case .pasillo: try EscenaPasillo.crear(device: device)
+        case .cubo:    try EscenaCubo.crear(device: device)
+        case .calle:   try EscenaCalle.crear(device: device)
+        case .esfera:  try EscenaEsfera.crear(device: device)
+        case .cara:    try EscenaCara.crear(device: device)
         }
     }
 
@@ -69,6 +79,10 @@ enum CatalogoEscenas: String, CaseIterable {
             ChequeosEsperados(distanciaCentro: EscenaPasillo.distanciaAlFondo,
                               idCentro: EscenaPasillo.id, queHayEnElCentro: "fondo del pasillo",
                               idPiso: EscenaPasillo.id, hayFondo: false)
+        case .cubo:   EscenaCubo.chequeos
+        case .calle:  EscenaCalle.chequeos
+        case .esfera: EscenaEsfera.chequeos
+        case .cara:   EscenaCara.chequeos
         }
     }
 }

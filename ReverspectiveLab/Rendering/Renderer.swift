@@ -210,6 +210,8 @@ final class Renderer: NSObject, MTKViewDelegate {
         chequeos.append(Autoprueba.revisarCarasDesdeC(device: device, commandQueue: commandQueue,
                                                       pieza: pieza, fotos: fotos, camaraC: escena.camaraC))
         chequeos.append(revisarPiezaUnoSobreZDesdeC())
+        chequeos.append(Autoprueba.revisarProfundidades(fotosLeidas, rayos: rayos, adelante: adelanteC,
+                                                        pivoteZ: pivotes.profundidad.global))
         chequeos.append(Autoprueba.revisarMallaDesdeC(device: device, commandQueue: commandQueue,
                                                       library: library, escena: escena,
                                                       homografia: homografia(s: 1), fotos: fotos,
