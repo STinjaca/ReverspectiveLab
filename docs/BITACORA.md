@@ -682,6 +682,54 @@ desviaciones".
 
 ---
 
+## R16 — La homografía G0 → G1 (v0.4)
+
+**Qué se hizo**
+
+- `Core/Homografia.swift`: `PlanoPivote` (frontal a D de C, con giro e
+  inclinación opcionales) y `Homografia`: `X' = C + Y/q`, `q = ℓ·Y + m`,
+  `ℓ = (1+s)·n`, `m = −s`, con `n·Y = 1` el plano pivote. `matriz` es la 4×4
+  del mundo para el shader (`T(C)·H·T(−C)`, su cuarta coordenada es q).
+  `fugaFisica(direccion:)` lleva un punto de fuga a su lugar finito en G1, y
+  `kPlanoDelInfinito` / `kPlanoDeFuga` dan los dos planos especiales.
+- 10 pruebas nuevas (50 en total): rayos fijos, `s = −1` identidad, `s = 1`
+  involución, igual a `invertirProfundidad` global, planos planos (también con
+  el pivote inclinado), pivote fijo, `s = 0` aplasta, fugas físicas, paralelas
+  al pivote sin fuga y la matriz igual a `aplicar`.
+
+**Por qué importa.** La inversión global en 1/z de R14 no necesita fotos: es
+una matriz. Con ella la malla original se puede transformar en la GPU.
+
+---
+
+## R17 — La pieza como malla (v0.4)
+
+**Qué se hizo**
+
+- `ModoVista.malla` ("Pieza (malla)" en el panel). `PiezaMalla.swift` con
+  `MallaUniforms` (224 bytes, `static_assert` en el shader) y `vs_malla` /
+  `fs_malla`. Reusa `dibujarObjetos`: mismas mallas, texturas y mipmaps.
+- La posición sale **homogénea**: `vistaProyeccion · H·X`, sin dividir por q.
+  La GPU interpola los atributos lineales en el espacio de recorte, que es
+  una transformación lineal de G0, así que la textura sale bien sola. Un
+  `[[clip_distance]] = q` recorta lo que no tiene imagen.
+- Visibilidad por fragmento contra la foto de distancia (margen 2 %): solo se
+  pinta lo que ve C.
+- Luz pintada: `sombrear` en G0 con la cámara en C.
+- Slider `s` de −1 a 1 (también en Pieza (foto)). Interruptores "Corrección q"
+  y "Solo lo que ve C"; giro e inclinación del pivote. `--vista malla` y
+  `--s` para capturas.
+- Autoprueba nueva: la malla con s = 1 desde C = foto de color, **0.00/255**.
+  8/8 en el pasillo.
+
+**El problema que lo cambió.** La primera versión dividía por q en el vertex
+shader e interpolaba `uv/q` y `1/q` (como decía R17.2). En el pasillo solo se
+veía el fondo: la boca está a 2 m y el plano que se va al infinito, a
+D/2 = 2.05 m. Los vértices de la boca tenían q < 0 y cada pared era un
+triángulo que cruzaba el infinito. Ver "Desviaciones".
+
+---
+
 ## Desviaciones
 
 - **R4.5 compara solo el interior de la imagen.** Contando todos los píxeles
@@ -758,6 +806,16 @@ desviaciones".
   pasillo), además de las tres pedidas.
 
 ---
+
+### v0.4
+
+- **R17.2–R17.3: posición homogénea en vez de `atributo/q`.** Pedía dividir
+  por q en el vertex shader e interpolar `atributo/q` y `1/q`. Falla cuando un
+  triángulo tiene vértices con q < 0 (más cerca que el plano de fuga): en G1
+  pasa por el infinito y dividir lo rompe. Entregar `vistaProyeccion · H·X`
+  sin dividir deja que la GPU recorte en homogéneas e interpole lineal en G0:
+  hace sola la corrección y maneja el infinito. El interruptor "Corrección q"
+  quedó como "dividir o no dividir".
 
 ## Cómo correr la demo
 

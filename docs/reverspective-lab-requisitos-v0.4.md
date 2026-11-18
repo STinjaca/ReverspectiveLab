@@ -111,12 +111,14 @@ Las de v0.3 §2, con estos cambios:
 ### R17 — Vista "Pieza (malla)" · **Must**
 
 - R17.1 `ModoVista.malla`. Pipeline nuevo `vs_malla` + `fs_malla`.
-- R17.2 `vs_malla` aplica `H` a la posición del mundo. Pasa a G1 la posición,
-  la normal y la UV de G0 divididas por `q`, junto con `1/q`.
-- R17.3 `fs_malla` recupera los atributos de G0 dividiendo por el `1/q`
-  interpolado (interruptor **Corrección q** para ver la diferencia). Sombrea
-  con `sombrear` en G0 con la cámara C: la luz queda "pintada", igual que en
-  la foto.
+- R17.2 `vs_malla` aplica `H` a la posición del mundo y entrega la posición
+  **homogénea** `vistaProyeccion · H·X`, sin dividir por q, con un
+  `clip_distance = q`. (Primero se pidió dividir e interpolar `atributo/q`;
+  ver la desviación en la bitácora.)
+- R17.3 `fs_malla` recibe los atributos de G0 ya bien interpolados
+  (interruptor **Corrección q**: apagado divide por q y muestra la
+  deformación). Sombrea con `sombrear` en G0 con la cámara C: la luz queda
+  "pintada", igual que en la foto.
 - R17.4 **Visibilidad desde C por fragmento:** proyecta el punto de G0 en la
   foto y descarta si su distancia a C supera la de la foto (margen relativo),
   si cae fuera de la foto, o si `1/q ≤ 0`.
@@ -185,8 +187,8 @@ imagen de G0, la escena se percibe coherente. Se busca con PnP
 
 | Trampa | Síntoma | Qué hacer |
 |---|---|---|
-| Interpolar la UV a secas en G1 | Textura torcida dentro de cada triángulo | Interpolar `uv/q` y `1/q` |
+| Dividir por q en el vertex shader | Textura torcida; triángulos que cruzan el infinito desaparecen | Entregar la posición homogénea `VP·H·X` |
 | Transformar la geometría oculta | Caras de atrás que tapan la pieza | Probar contra la foto de distancia (R17.4) |
-| `q ≤ 0` (más cerca que el plano de fuga) | Triángulos que cruzan el infinito | Descartar si `1/q ≤ 0`; diseñar con `z_min > 0.6·D` |
+| `q ≤ 0` (más cerca que el plano de fuga) | Triángulos que cruzan el infinito | `clip_distance = q` con la posición homogénea |
 | Cámara con `det = −1` en el medidor | Todos los puntos "detrás" de C′ | Convención de visión: x derecha, y abajo, z adelante |
 | La pose inicial de RQ como respuesta | Error enorme por un punto principal corrido | Refinar la pose con Gauss-Newton |
