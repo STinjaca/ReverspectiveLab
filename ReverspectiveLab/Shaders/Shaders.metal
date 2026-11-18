@@ -477,3 +477,35 @@ fragment float4 fs_malla(MallaFragmentoIn in [[stage_in]],
     return float4(sombrear(g0, uniforms, scene, textura, muestreoEscena), 1.0);
 }
 // lp< fs-malla
+
+// MARK: - Líneas del modo debug (R18)
+
+// lp> lineas-metal
+/// Un extremo de un segmento del modo debug. El mismo struct existe en
+/// Swift (`VerticeLinea` en Lineas.swift): 32 bytes en los dos lados.
+struct VerticeLinea {
+    float4 posicion;    // xyz en el mundo, w = 1
+    float4 color;       // RGBA; el alfa se mezcla con lo de atrás
+};
+
+struct LineaOut {
+    float4 position [[position]];
+    float4 color;
+};
+
+/// Sin vertex descriptor: cada invocación lee su vértice del buffer por
+/// `vertex_id`. Con `drawPrimitives(.line, …)` Metal une los vértices de a
+/// dos.
+vertex LineaOut vs_linea(uint vid [[vertex_id]],
+                         const device VerticeLinea *vertices [[buffer(0)]],
+                         constant float4x4 &vistaProyeccion [[buffer(1)]]) {
+    LineaOut out;
+    out.position = vistaProyeccion * vertices[vid].posicion;
+    out.color = vertices[vid].color;
+    return out;
+}
+
+fragment float4 fs_linea(LineaOut in [[stage_in]]) {
+    return in.color;
+}
+// lp< lineas-metal

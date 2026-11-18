@@ -103,9 +103,30 @@ enum EscenaPasillo {
         // La luz dentro del pasillo, cerca del techo y a la mitad del largo:
         // ilumina las cuatro caras y el fondo, y oscurece un poco hacia la boca.
         return Escena(objetos: [ObjetoEscena(nombre: "pasillo", id: id, superficies: superficies)],
-                      camaraC: camaraC, luz: [0, alto / 2 - 0.2, zCentro])
+                      camaraC: camaraC, luz: [0, alto / 2 - 0.2, zCentro],
+                      guias: guias())
     }
     // lp< pasillo-crear
+
+    // lp> pasillo-guias
+    /// Las aristas del pasillo para el modo debug: las cuatro esquinas a lo
+    /// largo, el marco del fondo y tres juntas del piso. Todas paralelas a
+    /// los ejes, así que las familias son las de los ejes: la de "hacia el
+    /// fondo" tiene la fuga en el centro de la foto, y en G1 se vuelve la
+    /// punta de la pirámide.
+    static func guias() -> GuiasEscena {
+        let x = ancho / 2, y = alto / 2, boca = -distanciaABoca, fondo = -distanciaAlFondo
+        var aristas: [(SIMD3<Float>, SIMD3<Float>)] = []
+        for (sx, sy) in [(-x, -y), (x, -y), (-x, y), (x, y)] {
+            aristas.append(([sx, sy, boca], [sx, sy, fondo]))
+        }
+        aristas += GuiasEscena.contorno([[-x, -y, fondo], [x, -y, fondo], [x, y, fondo], [-x, y, fondo]])
+        for xj in [-x / 2, 0, x / 2] {
+            aristas.append(([xj, -y, boca], [xj, -y, fondo]))
+        }
+        return GuiasEscena(aristas: aristas, familias: GuiasEscena.familiasEjes)
+    }
+    // lp< pasillo-guias
 
     // lp> pasillo-cara
     /// La matriz que lleva un plano de ModelIO a una cara del pasillo.

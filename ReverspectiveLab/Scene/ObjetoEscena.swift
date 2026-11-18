@@ -40,4 +40,7 @@ struct Escena {
     let objetos: [ObjetoEscena]
     let camaraC: Camara         // la cámara fija que toma las fotos
     let luz: SIMD3<Float>       // luz puntual, la misma para las fotos y la pantalla
+    /// Aristas y familias de paralelas para el modo debug (R18). Vacías si
+    /// la escena no las declara.
+    var guias = GuiasEscena()
 }
