@@ -78,6 +78,9 @@ final class Renderer: NSObject, MTKViewDelegate {
     let pipelinePieza: MTLRenderPipelineState
     /// Pipeline de la pieza como malla (G0 → G1), para la pantalla.
     let pipelineMalla: MTLRenderPipelineState
+    /// Las líneas del modo debug y con qué se armaron por última vez.
+    let lineas: Lineas
+    private var guiasDibujadas: ClaveGuias?
     /// d_min…d_max de los píxeles válidos; normaliza la miniatura de distancia.
     let rangoDistancias: ClosedRange<Float>
 
@@ -188,6 +191,8 @@ final class Renderer: NSObject, MTKViewDelegate {
                                                       formatoColor: vista.colorPixelFormat,
                                                       formatoProfundidad: vista.depthStencilPixelFormat,
                                                       muestras: vista.sampleCount)
+        self.lineas = Lineas(device: device, library: library, formatoColor: vista.colorPixelFormat,
+                             formatoProfundidad: vista.depthStencilPixelFormat, muestras: vista.sampleCount)
         super.init()
 
         var nombres: [UInt16: String] = [:]
@@ -247,6 +252,20 @@ final class Renderer: NSObject, MTKViewDelegate {
                    inclinacion: estado.pivoteInclinacion * .pi / 180)
     }
     // lp< homografia-actual
+
+    // lp> actualizar-guias
+    /// Rehace los segmentos del modo debug si cambió algo de lo que
+    /// dependen. Como `actualizarPiezaSiCambio`: se llama en cada frame y
+    /// solo trabaja cuando la clave cambia.
+    private func actualizarGuiasSiCambio() {
+        let clave = ClaveGuias(s: estado.parametros.s, giro: estado.pivoteGiro,
+                               inclinacion: estado.pivoteInclinacion, capas: estado.capasDebug)
+        guard clave != guiasDibujadas else { return }
+        guiasDibujadas = clave
+        let guias = Guias(guias: escena.guias, homografia: homografia(s: clave.s))
+        lineas.actualizar(guias.segmentos(capas: clave.capas))
+    }
+    // lp< actualizar-guias
 
     /// Si la interfaz cambió la estrategia, `s` o τ, vuelve a invertir las
     /// distancias, recalcula las paredes y sube todo a la GPU.
@@ -363,6 +382,11 @@ final class Renderer: NSObject, MTKViewDelegate {
             escena.dibujarObjetos(encoder: encoder, viewProjection: viewProjection)
         }
 
+        // Las guías van encima de todo (sin profundidad), antes de las
+        // miniaturas para no taparlas.
+        actualizarGuiasSiCambio()
+        lineas.dibujar(encoder: encoder, vistaProyeccion: viewProjection)
+
         // Al final, porque cambia el viewport del encoder.
         let escala = view.bounds.width > 0 ? view.drawableSize.width / view.bounds.width : 1
         miniaturas.dibujar(encoder: encoder, fotos: fotos, rango: rangoDistancias,
@@ -401,4 +425,12 @@ final class Renderer: NSObject, MTKViewDelegate {
             estado.camaraVisor.acercar(magnificacion: Float(magnificacion), radio: 1.5...15)
         }
     }
+}
+
+/// De qué dependen los segmentos del modo debug. Si no cambia, no se rehacen.
+private struct ClaveGuias: Equatable {
+    let s: Float
+    let giro: Float
+    let inclinacion: Float
+    let capas: Set<CapaDebug>
 }

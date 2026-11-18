@@ -61,7 +61,28 @@ enum EscenaPrueba {
         // La foto es cuadrada (N×N), así que esta cámara siempre usa aspecto 1.
         let camaraC = Camara(posicion: [0, 0, 5], objetivo: [0, 0, 0], fovGrados: 45)
 
-        return Escena(objetos: objetos, camaraC: camaraC, luz: [3, 5, 4])
+        return Escena(objetos: objetos, camaraC: camaraC, luz: [3, 5, 4], guias: guias())
+    }
+
+    /// Aristas para el modo debug: las del cubo que ve C (cara de adelante y
+    /// cara izquierda), el ecuador y un meridiano de la esfera (la mitad que
+    /// mira a C) y tres líneas del piso hacia el fondo.
+    static func guias() -> GuiasEscena {
+        let x0: Float = 1.3, x1: Float = 2.3, y0: Float = -1, y1: Float = 0, z0: Float = -1.5, z1: Float = -0.5
+        var aristas = GuiasEscena.contorno([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]])
+        aristas += [([x0, y0, z0], [x0, y0, z1]), ([x0, y1, z0], [x0, y1, z1]), ([x0, y0, z0], [x0, y1, z0])]
+        aristas += GuiasEscena.polilinea(24) { t in
+            let a = Float.pi * (t - 0.5)
+            return [sin(a), 0, cos(a)]
+        }
+        aristas += GuiasEscena.polilinea(24) { t in
+            let a = Float.pi * (t - 0.5)
+            return [0, sin(a), cos(a)]
+        }
+        for x: Float in [-2, 0, 2] {
+            aristas.append(([x, -1, 2], [x, -1, -4]))
+        }
+        return GuiasEscena(aristas: aristas, familias: GuiasEscena.familiasEjes)
     }
 
     static func traslacion(_ t: SIMD3<Float>) -> simd_float4x4 {

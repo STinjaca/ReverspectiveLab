@@ -730,6 +730,28 @@ triángulo que cruzaba el infinito. Ver "Desviaciones".
 
 ---
 
+## R18 — Modo debug (v0.4)
+
+**Qué se hizo**
+
+- `Core/Guias.swift`: las escenas declaran `GuiasEscena` (aristas visibles y
+  familias de paralelas). `CapaDebug` es una tabla de siete capas (nombre y
+  color): fantasma de G0, aristas de G1, fugas físicas (cruz y aristas
+  prolongadas), plano pivote, planos del infinito y de fuga, líneas de
+  visión y correspondencias `p₀ → p₁`. `Guias.segmentos(capas:)` arma los
+  segmentos en el mundo.
+- `recortarSegmento`: una arista que cruza q = 0 pasa por el infinito en G1;
+  se recorta en `q ≥ 0.15` antes de transformarla (en el pasillo, la boca).
+- `Rendering/Lineas.swift` + `vs_linea` / `fs_linea`: segmentos con color
+  por vértice, mezcla alfa y sin profundidad, encima de todo. El buffer se
+  rehace solo cuando cambian s, el pivote o las capas.
+- Panel: un toggle por capa (sale de la tabla). `--debug todo` para capturas.
+- 4 pruebas nuevas (54 en total): el corte deja q = qMinimo; las aristas de G1
+  del pasillo apuntan a la fuga física; la rejilla está en su plano; cada
+  capa dibuja algo con su color.
+
+---
+
 ## Desviaciones
 
 - **R4.5 compara solo el interior de la imagen.** Contando todos los píxeles

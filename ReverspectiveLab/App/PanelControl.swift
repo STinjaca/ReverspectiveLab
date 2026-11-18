@@ -53,6 +53,21 @@ struct PanelControl: View {
                 malla
             }
 
+            Section("Modo debug") {
+                // Un toggle por capa, sacado de la tabla `CapaDebug`.
+                ForEach(CapaDebug.allCases, id: \.self) { capa in
+                    Toggle(isOn: capaEncendida(capa)) {
+                        HStack {
+                            Circle().fill(color(capa)).frame(width: 8, height: 8)
+                            Text(capa.rawValue)
+                        }
+                    }
+                }
+                Text("Las guías usan la homografía (1/z global) con el s y el pivote de arriba.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             Section("Paredes") {
                 Toggle("Resaltar paredes", isOn: $estado.resaltarParedes)
                 LabeledContent("τ = \(estado.umbralPared, format: .number.precision(.fractionLength(2)))") {
@@ -107,6 +122,20 @@ struct PanelControl: View {
                 Slider(value: $estado.pivoteInclinacion, in: -40...40)
             }
         }
+    }
+
+    /// Un binding a "esta capa está en el conjunto": SwiftUI necesita un
+    /// `Binding<Bool>` por toggle y el estado guarda un `Set`.
+    private func capaEncendida(_ capa: CapaDebug) -> Binding<Bool> {
+        Binding(get: { estado.capasDebug.contains(capa) },
+                set: { encendida in
+                    if encendida { estado.capasDebug.insert(capa) } else { estado.capasDebug.remove(capa) }
+                })
+    }
+
+    /// El color de la capa, opaco, para la muestra del panel.
+    private func color(_ capa: CapaDebug) -> Color {
+        Color(red: Double(capa.color.x), green: Double(capa.color.y), blue: Double(capa.color.z))
     }
 
     /// Los pivotes que usa la estrategia elegida, en el espacio elegido: D en

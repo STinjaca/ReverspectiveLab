@@ -42,6 +42,8 @@ final class EstadoVisor {
     /// Inclinación del plano pivote alrededor del eje horizontal de C, en
     /// grados.
     var pivoteInclinacion: Float = 0
+    /// Capas encendidas del modo debug (R18).
+    var capasDebug: Set<CapaDebug> = CapaDebug.porDefecto
     /// La cámara del visor. La mueven los gestos y los botones; orbita
     /// alrededor de P (ver `preparar`).
     var camaraVisor = Camara(posicion: [0, 0, 5], objetivo: [0, 0, 0])
@@ -80,6 +82,7 @@ final class EstadoVisor {
     /// - `--vista pieza` o `--vista malla`: arranca mostrando la pieza
     ///   (foto o malla);
     /// - `--s 0.5`: arranca con ese `s` (de −1 a 1);
+    /// - `--debug todo`: arranca con todas las capas del modo debug;
     /// - `--orbita 10`: arranca orbitado 10° alrededor de P, en horizontal
     ///   (θ = 10°);
     /// - `--espacio 1/z`: arranca invirtiendo en 1/z (el texto de
@@ -96,6 +99,7 @@ final class EstadoVisor {
         default: break
         }
         if let s = valor("--s").flatMap(Float.init) { parametros.s = min(max(s, -1), 1) }
+        if valor("--debug") == "todo" { capasDebug = Set(CapaDebug.allCases) }
         if let espacio = valor("--espacio").flatMap(EspacioInversion.init(rawValue:)) {
             parametros.espacio = espacio
         }
