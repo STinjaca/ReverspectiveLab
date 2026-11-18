@@ -1,6 +1,7 @@
 //  Miniaturas.swift — ReverspectiveLab
 //  Dibuja las tres fotos de C (color, distancia, ID) como miniaturas en una
-//  franja abajo a la izquierda del visor, encima de la escena.
+//  franja abajo a la izquierda del visor, encima de la escena. Solo si
+//  `estado.mostrarFotos` (botón "Fotos de C" de la barra de herramientas).
 
 import MetalKit
 import simd
@@ -18,7 +19,7 @@ final class Miniaturas {
 
     /// Medidas en puntos de pantalla (no en píxeles). Las usa también
     /// `ContentView` para poner las etiquetas encima de cada miniatura.
-    static let lado: CGFloat = 160
+    static let lado: CGFloat = 120
     static let margen: CGFloat = 12
     static let separacion: CGFloat = 12
     static let nombres = ["Color", "Distancia", "ID"]
