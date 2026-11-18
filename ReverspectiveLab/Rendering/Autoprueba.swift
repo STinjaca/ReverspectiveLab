@@ -96,7 +96,7 @@ enum Autoprueba {
                                      fotos: fotos, camaraC: camaraC,
                                      interruptores: PiezaUniforms(resaltarParedes: 0, marcarTraseras: 0))
         let (media, validos) = diferenciaConFoto(dibujada, leidas: leidas)
-        return Chequeo(nombre: "Pieza desde C = foto de color (dif. media < 3/255)",
+        return Chequeo(nombre: "Pieza (foto) desde C = foto de color (dif. media < 3/255)",
                        paso: media < 3,
                        detalle: String(format: "medido %.2f/255 en %d píxeles válidos del interior", media, validos))
     }

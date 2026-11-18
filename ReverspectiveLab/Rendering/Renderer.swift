@@ -136,7 +136,7 @@ final class Renderer: NSObject, MTKViewDelegate {
         // El mismo tamaño que el `static_assert` de Shaders.metal.
         assert(MemoryLayout<Uniforms>.stride == 176, "Uniforms no coincide con Shaders.metal")
 
-        self.eleccion = CatalogoEscenas.desdeArgumentos(ProcessInfo.processInfo.arguments)
+        self.eleccion = estado.escena
         self.escena = try! eleccion.crear(device: device)
         self.fotos = FotosC(device: device)
         self.pasadaFotos = PasadaFotos(device: device, library: library,
@@ -209,7 +209,6 @@ final class Renderer: NSObject, MTKViewDelegate {
         var nombres: [UInt16: String] = [:]
         for obj in escena.objetos { nombres[obj.id] = obj.nombre }
         estado.preparar(camaraC: escena.camaraC, pivotes: pivotes, nombresObjetos: nombres)
-        estado.aplicarArgumentos(ProcessInfo.processInfo.arguments)
         estado.porcentajeRecortados = geometria.porcentajeRecortados
         estado.porcentajeParedes = paredes.porcentaje
 
@@ -220,7 +219,7 @@ final class Renderer: NSObject, MTKViewDelegate {
                                                       camaraC: escena.camaraC))
         chequeos.append(Autoprueba.revisarCarasDesdeC(device: device, commandQueue: commandQueue,
                                                       pieza: pieza, fotos: fotos, camaraC: escena.camaraC))
-        chequeos.append(revisarPiezaUnoSobreZDesdeC())
+        chequeos.append(revisarOtroEspacioDesdeC())
         chequeos.append(Autoprueba.revisarProfundidades(fotosLeidas, rayos: rayos, adelante: adelanteC,
                                                         pivoteZ: pivotes.profundidad.global))
         chequeos.append(Autoprueba.revisarMallaDesdeC(device: device, commandQueue: commandQueue,
@@ -235,23 +234,26 @@ final class Renderer: NSObject, MTKViewDelegate {
 
     #if DEBUG
     // lp> autoprueba-1z
-    /// El invariante central también en el espacio 1/z: desde C, la pieza
-    /// invertida en 1/z se ve igual que la foto de color.
+    /// El invariante central también en el otro espacio de inversión: desde
+    /// C, la pieza invertida se ve igual que la foto de color.
     ///
-    /// Al arrancar la pieza está en el espacio por defecto (distancia). Se
-    /// sube una geometría en 1/z, se compara y se deja la pieza como estaba.
-    private func revisarPiezaUnoSobreZDesdeC() -> Chequeo {
+    /// La pieza arranca en 1/z (el espacio por defecto desde v0.4) y el
+    /// chequeo anterior ya la revisó; aquí se sube una geometría en el otro
+    /// espacio (distancia), se compara y se deja la pieza como estaba. Así
+    /// los dos espacios siguen cubiertos aunque el panel ya no los ofrezca.
+    private func revisarOtroEspacioDesdeC() -> Chequeo {
         var parametros = parametrosDibujados
-        parametros.espacio = .inversoProfundidad
-        let enZ = GeometriaPieza.calcular(rayos: rayos, origen: escena.camaraC.posicion, adelante: adelanteC,
-                                          distancias: fotosLeidas.distancia, ids: fotosLeidas.id,
-                                          parametros: parametros, pivotes: pivotes)
-        pieza.actualizar(enZ, paredes: paredes)
+        parametros.espacio = parametros.espacio == .distancia ? .inversoProfundidad : .distancia
+        let otra = GeometriaPieza.calcular(rayos: rayos, origen: escena.camaraC.posicion, adelante: adelanteC,
+                                           distancias: fotosLeidas.distancia, ids: fotosLeidas.id,
+                                           parametros: parametros, pivotes: pivotes)
+        pieza.actualizar(otra, paredes: paredes)
         let r = Autoprueba.revisarPiezaDesdeC(device: device, commandQueue: commandQueue, pieza: pieza,
                                               fotos: fotos, leidas: fotosLeidas, camaraC: escena.camaraC)
         pieza.actualizar(geometria, paredes: paredes)
         // Otro nombre: el panel identifica cada chequeo por su nombre.
-        return Chequeo(nombre: "Pieza en 1/z desde C = foto de color", paso: r.paso, detalle: r.detalle)
+        return Chequeo(nombre: "Pieza en \(parametros.espacio.rawValue) desde C = foto de color",
+                       paso: r.paso, detalle: r.detalle)
     }
     // lp< autoprueba-1z
     #endif
@@ -486,9 +488,11 @@ final class Renderer: NSObject, MTKViewDelegate {
         lineas.dibujar(encoder: encoder, vistaProyeccion: viewProjection)
 
         // Al final, porque cambia el viewport del encoder.
-        let escala = view.bounds.width > 0 ? view.drawableSize.width / view.bounds.width : 1
-        miniaturas.dibujar(encoder: encoder, fotos: fotos, rango: rangoDistancias,
-                           escala: escala, altoPixeles: view.drawableSize.height)
+        if estado.mostrarFotos {
+            let escala = view.bounds.width > 0 ? view.drawableSize.width / view.bounds.width : 1
+            miniaturas.dibujar(encoder: encoder, fotos: fotos, rango: rangoDistancias,
+                               escala: escala, altoPixeles: view.drawableSize.height)
+        }
 
         encoder
             .endEncoding()

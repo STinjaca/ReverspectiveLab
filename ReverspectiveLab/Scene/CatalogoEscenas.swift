@@ -56,6 +56,22 @@ enum CatalogoEscenas: String, CaseIterable {
     }
     // lp< desde-argumentos
 
+    /// El nombre para la interfaz (el selector de la barra de herramientas).
+    var nombre: String {
+        switch self {
+        case .pasillo: "Pasillo"
+        case .cubo:    "Cubo de esquina"
+        case .calle:   "Calle"
+        case .esfera:  "Esfera"
+        case .cara:    "Cara"
+        case .prueba:  "Prueba (v0.2)"
+        }
+    }
+
+    /// El orden del selector: primero el pasillo y las geometrías de v0.4,
+    /// al final la escena de prueba de v0.2.
+    static let ordenMenu: [CatalogoEscenas] = [.pasillo, .cubo, .calle, .esfera, .cara, .prueba]
+
     /// Arma la escena: mallas en la GPU, materiales, cámara C y luz.
     func crear(device: MTLDevice) throws -> Escena {
         switch self {

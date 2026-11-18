@@ -3,6 +3,7 @@
 //  la interfaz lo cambia con los controles y el Renderer lo lee en cada
 //  frame. El Renderer también escribe aquí los datos que la interfaz muestra.
 
+import Foundation
 import Observation
 import simd
 
@@ -24,9 +25,20 @@ final class EstadoVisor {
 
     // MARK: Lo que cambia la interfaz
 
+    /// La escena activa. Cambiarla recrea la vista Metal y su Renderer (ver
+    /// `ContentView`): fotos, pivotes y autoprueba nuevas.
+    var escena: CatalogoEscenas
+    /// `true` mientras se arma una escena nueva, para mostrar el aviso.
+    var cargandoEscena = false
     var modo: ModoVista = .escena
-    /// Estrategia y `s`. El Renderer recalcula la pieza cuando cambian.
-    var parametros = ParametrosInversion()
+    /// Estrategia, `s` y espacio. El Renderer recalcula la pieza cuando
+    /// cambian. El espacio arranca en 1/z (conserva los planos) y ya no está
+    /// en el panel: la comparación con "distancia" queda con
+    /// `--espacio Distancia`.
+    var parametros = ParametrosInversion(espacio: .inversoProfundidad)
+    /// Dibujar las tres fotos de C en una esquina del visor. Apagado por
+    /// defecto: tapan parte de la pieza, justo donde está la ilusión.
+    var mostrarFotos = false
     /// τ: diferencia relativa de d' a partir de la cual un triángulo es
     /// pared. El Renderer recalcula las paredes cuando cambia.
     var umbralPared: Float = 0.08
@@ -77,6 +89,17 @@ final class EstadoVisor {
     /// Resultado de la autoprueba de arranque (vacío en Release).
     var autoprueba: [Chequeo] = []
 
+    /// - Parameter argumentos: los de lanzamiento; de ahí sale la escena
+    ///   inicial (`--escena`). El resto se aplica en `aplicarArgumentos`.
+    init(argumentos: [String] = ProcessInfo.processInfo.arguments) {
+        self.escena = CatalogoEscenas.desdeArgumentos(argumentos)
+        self.argumentos = argumentos
+    }
+
+    /// Los argumentos de lanzamiento, que se aplican una sola vez (con la
+    /// primera escena; cambiar de escena no vuelve a orbitar, por ejemplo).
+    private var argumentos: [String]?
+
     /// Lo llama el Renderer al arrancar, cuando ya conoce C y los pivotes.
     /// Deja el visor en C mirando a P, para que el primer cuadro se vea
     /// igual que antes y orbitar sea girar alrededor de la pieza.
@@ -87,7 +110,15 @@ final class EstadoVisor {
         // P usa el pivote en distancia en los dos espacios: así el centro de
         // la órbita y θ no saltan al cambiar de espacio.
         self.puntoP = camaraC.puntoP(distancia: pivotes.distancia.global)
+        // Lo medido era de la escena anterior.
+        medicion = nil
+        curvaIlusion = []
         irAC()
+        if let argumentos {
+            aplicarArgumentos(argumentos)
+            self.argumentos = nil
+        }
+        cargandoEscena = false
     }
 
     /// Pose inicial pedida al lanzar la app, para que las capturas de la
@@ -96,12 +127,13 @@ final class EstadoVisor {
     ///   (foto o malla);
     /// - `--s 0.5`: arranca con ese `s` (de −1 a 1);
     /// - `--debug todo`: arranca con todas las capas del modo debug;
+    /// - `--fotos`: arranca mostrando las fotos de C;
     /// - `--orbita 10`: arranca orbitado 10° alrededor de P, en horizontal
     ///   (θ = 10°);
     /// - `--espacio 1/z`: arranca invirtiendo en 1/z (el texto de
     ///   `EspacioInversion`).
     /// Se llama después de `preparar`, que deja el visor en C.
-    func aplicarArgumentos(_ argumentos: [String]) {
+    private func aplicarArgumentos(_ argumentos: [String]) {
         func valor(_ nombre: String) -> String? {
             guard let i = argumentos.firstIndex(of: nombre), i + 1 < argumentos.count else { return nil }
             return argumentos[i + 1]
@@ -113,6 +145,7 @@ final class EstadoVisor {
         }
         if let s = valor("--s").flatMap(Float.init) { parametros.s = min(max(s, -1), 1) }
         if valor("--debug") == "todo" { capasDebug = Set(CapaDebug.allCases) }
+        if argumentos.contains("--fotos") { mostrarFotos = true }
         if let espacio = valor("--espacio").flatMap(EspacioInversion.init(rawValue:)) {
             parametros.espacio = espacio
         }
@@ -126,6 +159,13 @@ final class EstadoVisor {
     var theta: Float? {
         guard let c = camaraC else { return nil }
         return anguloTheta(c: c.posicion, visor: camaraVisor.posicion, p: puntoP)
+    }
+
+    /// θ con signo (positivo hacia +X alrededor de P), para el indicador del
+    /// visor: el signo dice hacia qué lado se movió, y se compara con el de θ′.
+    var thetaConSigno: Float? {
+        guard let c = camaraC else { return nil }
+        return MedidorIlusion.anguloAlrededor(camaraVisor.posicion, de: c.posicion, p: puntoP)
     }
 
     /// Pone el visor exactamente en C, mirando a P. Desde ahí la pieza se ve
