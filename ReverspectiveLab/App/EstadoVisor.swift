@@ -42,6 +42,8 @@ final class EstadoVisor {
     /// Inclinación del plano pivote alrededor del eje horizontal de C, en
     /// grados.
     var pivoteInclinacion: Float = 0
+    /// Leer la foto de color con mipmaps en la vista Pieza (foto) (R19).
+    var mipmapsFoto = true
     /// Capas encendidas del modo debug (R18).
     var capasDebug: Set<CapaDebug> = CapaDebug.porDefecto
     /// La cámara del visor. La mueven los gestos y los botones; orbita

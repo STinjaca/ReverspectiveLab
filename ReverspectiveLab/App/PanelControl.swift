@@ -19,6 +19,10 @@ struct PanelControl: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
+                if estado.modo == .pieza {
+                    Toggle("Mipmaps en la foto", isOn: $estado.mipmapsFoto)
+                        .help("Apagado: la foto pegada hace moiré cuando la pieza se ve de lado")
+                }
             }
 
             Section("Inversión") {

@@ -72,6 +72,17 @@ final class PasadaFotos {
         escena.dibujarObjetos(encoder: encoder, viewProjection: viewProjection)
 
         encoder.endEncoding()
+
+        // R19: los niveles reducidos de la foto de color, a partir del 0
+        // recién dibujado. Un blit encoder hace copias y conversiones en la
+        // GPU; `generateMipmaps` promedia de a 2×2 hasta llegar a 1×1. Va en
+        // el mismo command buffer, después de la pasada: Metal respeta el
+        // orden.
+        if let blit = commandBuffer.makeBlitCommandEncoder() {
+            blit.label = "Mipmaps de la foto de color"
+            blit.generateMipmaps(for: fotos.color)
+            blit.endEncoding()
+        }
     }
 
     /// Borrar al empezar con `borrarCon`, guardar al terminar.

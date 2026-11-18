@@ -369,7 +369,8 @@ final class Renderer: NSObject, MTKViewDelegate {
         case .pieza:
             encoder.setRenderPipelineState(pipelinePieza)
             let interruptores = PiezaUniforms(resaltarParedes: estado.resaltarParedes ? 1 : 0,
-                                              marcarTraseras: estado.marcarTraseras ? 1 : 0)
+                                              marcarTraseras: estado.marcarTraseras ? 1 : 0,
+                                              usarMipmaps: estado.mipmapsFoto ? 1 : 0)
             pieza.dibujar(encoder: encoder, viewProjection: viewProjection, colorFoto: fotos.color,
                           interruptores: interruptores)
         case .malla:
