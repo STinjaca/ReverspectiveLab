@@ -10,8 +10,10 @@ import simd
 enum ModoVista {
     /// La escena 3D de verdad, con Blinn-Phong.
     case escena
-    /// La pieza invertida, con la foto de color pegada.
+    /// La pieza invertida, con la foto de color pegada (T0 → T1).
     case pieza
+    /// La malla original transformada por la homografía (G0 → G1, v0.4).
+    case malla
 }
 
 /// `@Observable` hace que SwiftUI se entere sola de los cambios: cada vista
@@ -32,6 +34,14 @@ final class EstadoVisor {
     var resaltarParedes = false
     /// Teñir de azul las caras que el visor ve por detrás.
     var marcarTraseras = false
+    /// Interruptores de la vista malla (corrección q, solo lo que ve C).
+    var opcionesMalla = OpcionesMalla()
+    /// Giro del plano pivote alrededor del eje vertical de C, en grados.
+    /// Solo en la vista malla: la estrategia global usa el plano frontal (0).
+    var pivoteGiro: Float = 0
+    /// Inclinación del plano pivote alrededor del eje horizontal de C, en
+    /// grados.
+    var pivoteInclinacion: Float = 0
     /// La cámara del visor. La mueven los gestos y los botones; orbita
     /// alrededor de P (ver `preparar`).
     var camaraVisor = Camara(posicion: [0, 0, 5], objetivo: [0, 0, 0])
@@ -67,7 +77,9 @@ final class EstadoVisor {
 
     /// Pose inicial pedida al lanzar la app, para que las capturas de la
     /// bitácora y del PDF se puedan repetir exactas:
-    /// - `--vista pieza`: arranca mostrando la pieza invertida;
+    /// - `--vista pieza` o `--vista malla`: arranca mostrando la pieza
+    ///   (foto o malla);
+    /// - `--s 0.5`: arranca con ese `s` (de −1 a 1);
     /// - `--orbita 10`: arranca orbitado 10° alrededor de P, en horizontal
     ///   (θ = 10°);
     /// - `--espacio 1/z`: arranca invirtiendo en 1/z (el texto de
@@ -78,7 +90,12 @@ final class EstadoVisor {
             guard let i = argumentos.firstIndex(of: nombre), i + 1 < argumentos.count else { return nil }
             return argumentos[i + 1]
         }
-        if valor("--vista") == "pieza" { modo = .pieza }
+        switch valor("--vista") {
+        case "pieza": modo = .pieza
+        case "malla": modo = .malla
+        default: break
+        }
+        if let s = valor("--s").flatMap(Float.init) { parametros.s = min(max(s, -1), 1) }
         if let espacio = valor("--espacio").flatMap(EspacioInversion.init(rawValue:)) {
             parametros.espacio = espacio
         }

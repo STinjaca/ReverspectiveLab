@@ -91,23 +91,11 @@ enum Autoprueba {
     static func revisarPiezaDesdeC(device: MTLDevice, commandQueue: MTLCommandQueue,
                                    pieza: Pieza, fotos: FotosC, leidas: FotosLeidas,
                                    camaraC: Camara) -> Chequeo {
-        let n = fotos.tamaño
         // Sin tintes: se compara la textura tal cual.
         let dibujada = dibujarDesdeC(device: device, commandQueue: commandQueue, pieza: pieza,
                                      fotos: fotos, camaraC: camaraC,
                                      interruptores: PiezaUniforms(resaltarParedes: 0, marcarTraseras: 0))
-        var suma = 0, validos = 0
-        for j in 1..<(n - 1) {
-            for i in 1..<(n - 1) where leidas.id[leidas.indice(i, j)] != 0 {
-                let k = leidas.indice(i, j)
-                let a = dibujada[k], b = leidas.color[k]
-                for canal in 0..<3 {    // RGB, sin alfa
-                    suma += abs(Int(a[canal]) - Int(b[canal]))
-                }
-                validos += 1
-            }
-        }
-        let media = Float(suma) / Float(max(validos * 3, 1))
+        let (media, validos) = diferenciaConFoto(dibujada, leidas: leidas)
         return Chequeo(nombre: "Pieza desde C = foto de color (dif. media < 3/255)",
                        paso: media < 3,
                        detalle: String(format: "medido %.2f/255 en %d píxeles válidos del interior", media, validos))
@@ -136,19 +124,39 @@ enum Autoprueba {
 
     /// Dibuja la pieza desde C en una textura de N×N como la foto de color,
     /// espera a la GPU y la devuelve leída en la CPU.
-    ///
-    /// Usa la textura de profundidad de las fotos, que está libre después
-    /// de tomarlas.
     private static func dibujarDesdeC(device: MTLDevice, commandQueue: MTLCommandQueue,
                                       pieza: Pieza, fotos: FotosC, camaraC: Camara,
                                       interruptores: PiezaUniforms) -> [SIMD4<UInt8>] {
+        dibujarDesdeC(device: device, commandQueue: commandQueue, fotos: fotos,
+                      etiqueta: "Autoprueba: pieza desde C") { encoder, formato in
+            // Sin MSAA, como la foto: se compara píxel a píxel.
+            encoder.setRenderPipelineState(pieza.crearPipeline(formatoColor: formato,
+                                                               formatoProfundidad: fotos.profundidad.pixelFormat,
+                                                               muestras: 1))
+            let viewProjection = camaraC.matrizProyeccion(aspect: 1) * camaraC.matrizVista()
+            pieza.dibujar(encoder: encoder, viewProjection: viewProjection, colorFoto: fotos.color,
+                          interruptores: interruptores)
+        }
+    }
+
+    // lp> dibujar-desde-c
+    /// Dibuja algo desde C en una textura de N×N con el formato de la foto
+    /// de color, espera a la GPU y la devuelve leída en la CPU. Qué se
+    /// dibuja lo decide `dibujar` (la pieza de la foto o la malla); aquí solo
+    /// se prepara el destino, la profundidad y el command buffer.
+    ///
+    /// Usa la textura de profundidad de las fotos, que está libre después
+    /// de tomarlas.
+    private static func dibujarDesdeC(device: MTLDevice, commandQueue: MTLCommandQueue, fotos: FotosC,
+                                      etiqueta: String,
+                                      dibujar: (MTLRenderCommandEncoder, MTLPixelFormat) -> Void) -> [SIMD4<UInt8>] {
         let n = fotos.tamaño
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: fotos.color.pixelFormat,
                                                                   width: n, height: n, mipmapped: false)
         descriptor.usage = [.renderTarget]
         descriptor.storageMode = .shared
         let destino = device.makeTexture(descriptor: descriptor)!
-        destino.label = "Autoprueba: pieza desde C"
+        destino.label = etiqueta
 
         let pasada = MTLRenderPassDescriptor()
         pasada.colorAttachments[0].texture = destino
@@ -165,22 +173,62 @@ enum Autoprueba {
         depthDesc.isDepthWriteEnabled = true
 
         let commandBuffer = commandQueue.makeCommandBuffer()!
-        commandBuffer.label = "Autoprueba: pieza desde C"
+        commandBuffer.label = etiqueta
         let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pasada)!
-        // Sin MSAA, como la foto: se compara píxel a píxel.
-        encoder.setRenderPipelineState(pieza.crearPipeline(formatoColor: destino.pixelFormat,
-                                                           formatoProfundidad: fotos.profundidad.pixelFormat,
-                                                           muestras: 1))
         encoder.setDepthStencilState(device.makeDepthStencilState(descriptor: depthDesc)!)
-        let viewProjection = camaraC.matrizProyeccion(aspect: 1) * camaraC.matrizVista()
-        pieza.dibujar(encoder: encoder, viewProjection: viewProjection, colorFoto: fotos.color,
-                      interruptores: interruptores)
+        dibujar(encoder, destino.pixelFormat)
         encoder.endEncoding()
         commandBuffer.commit()
         commandBuffer.waitUntilCompleted()
 
         return FotosC.copiar(destino, como: SIMD4<UInt8>.self)
     }
+    // lp< dibujar-desde-c
+
+    /// Diferencia media absoluta por canal (RGB) entre una imagen dibujada
+    /// desde C y la foto de color, en los píxeles válidos del interior (sin
+    /// el anillo del borde; ver `revisarPiezaDesdeC`).
+    private static func diferenciaConFoto(_ dibujada: [SIMD4<UInt8>], leidas: FotosLeidas) -> (media: Float, validos: Int) {
+        let n = leidas.tamaño
+        var suma = 0, validos = 0
+        for j in 1..<(n - 1) {
+            for i in 1..<(n - 1) where leidas.id[leidas.indice(i, j)] != 0 {
+                let k = leidas.indice(i, j)
+                let a = dibujada[k], b = leidas.color[k]
+                for canal in 0..<3 {
+                    suma += abs(Int(a[canal]) - Int(b[canal]))
+                }
+                validos += 1
+            }
+        }
+        return (Float(suma) / Float(max(validos * 3, 1)), validos)
+    }
+
+    // lp> revisar-malla
+    /// R17.6: la malla transformada con s = 1, vista desde C, es la foto de
+    /// color. Es el mismo invariante que R4.5, pero ahora sin foto pegada:
+    /// la textura sale de los materiales originales a través de la
+    /// homografía, la corrección q y el filtro de visibilidad. Si cualquiera
+    /// de los tres estuviera mal, se vería aquí.
+    static func revisarMallaDesdeC(device: MTLDevice, commandQueue: MTLCommandQueue, library: MTLLibrary,
+                                   escena: Escena, homografia: Homografia, fotos: FotosC,
+                                   leidas: FotosLeidas) -> Chequeo {
+        let camaraC = escena.camaraC
+        let dibujada = dibujarDesdeC(device: device, commandQueue: commandQueue, fotos: fotos,
+                                     etiqueta: "Autoprueba: malla desde C") { encoder, formato in
+            let pipeline = PiezaMalla.crearPipeline(device: device, library: library, formatoColor: formato,
+                                                    formatoProfundidad: fotos.profundidad.pixelFormat,
+                                                    muestras: 1)
+            PiezaMalla.dibujar(encoder: encoder, pipeline: pipeline, escena: escena, homografia: homografia,
+                               vistaProyeccion: camaraC.matrizProyeccion(aspect: 1) * camaraC.matrizVista(),
+                               fotos: fotos, opciones: OpcionesMalla())
+        }
+        let (media, validos) = diferenciaConFoto(dibujada, leidas: leidas)
+        return Chequeo(nombre: "Malla G1 (s = 1) desde C = foto de color (dif. media < 3/255)",
+                       paso: media < 3,
+                       detalle: String(format: "medido %.2f/255 en %d píxeles válidos del interior", media, validos))
+    }
+    // lp< revisar-malla
 
     static func imprimir(_ chequeos: [Chequeo]) {
         print("Autoprueba de arranque:")

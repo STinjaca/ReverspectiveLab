@@ -76,6 +76,8 @@ final class Renderer: NSObject, MTKViewDelegate {
     private(set) var geometria: GeometriaPieza
     let pieza: Pieza
     let pipelinePieza: MTLRenderPipelineState
+    /// Pipeline de la pieza como malla (G0 → G1), para la pantalla.
+    let pipelineMalla: MTLRenderPipelineState
     /// d_min…d_max de los píxeles válidos; normaliza la miniatura de distancia.
     let rangoDistancias: ClosedRange<Float>
 
@@ -182,6 +184,10 @@ final class Renderer: NSObject, MTKViewDelegate {
         self.pipelinePieza = pieza.crearPipeline(formatoColor: vista.colorPixelFormat,
                                                  formatoProfundidad: vista.depthStencilPixelFormat,
                                                  muestras: vista.sampleCount)
+        self.pipelineMalla = PiezaMalla.crearPipeline(device: device, library: library,
+                                                      formatoColor: vista.colorPixelFormat,
+                                                      formatoProfundidad: vista.depthStencilPixelFormat,
+                                                      muestras: vista.sampleCount)
         super.init()
 
         var nombres: [UInt16: String] = [:]
@@ -199,6 +205,10 @@ final class Renderer: NSObject, MTKViewDelegate {
         chequeos.append(Autoprueba.revisarCarasDesdeC(device: device, commandQueue: commandQueue,
                                                       pieza: pieza, fotos: fotos, camaraC: escena.camaraC))
         chequeos.append(revisarPiezaUnoSobreZDesdeC())
+        chequeos.append(Autoprueba.revisarMallaDesdeC(device: device, commandQueue: commandQueue,
+                                                      library: library, escena: escena,
+                                                      homografia: homografia(s: 1), fotos: fotos,
+                                                      leidas: fotosLeidas))
         Autoprueba.imprimir(chequeos)
         estado.autoprueba = chequeos
         #endif
@@ -226,6 +236,17 @@ final class Renderer: NSObject, MTKViewDelegate {
     }
     // lp< autoprueba-1z
     #endif
+
+    // lp> homografia-actual
+    /// La homografía G0 → G1 con el pivote de la estrategia global en 1/z:
+    /// plano frontal a D = mediana de z, girado e inclinado según el panel.
+    /// Con giro e inclinación en 0 es exactamente la inversión global de R14.
+    private func homografia(s: Float) -> Homografia {
+        Homografia(camara: escena.camaraC, distancia: pivotes.profundidad.global, s: s,
+                   giro: estado.pivoteGiro * .pi / 180,
+                   inclinacion: estado.pivoteInclinacion * .pi / 180)
+    }
+    // lp< homografia-actual
 
     /// Si la interfaz cambió la estrategia, `s` o τ, vuelve a invertir las
     /// distancias, recalcula las paredes y sube todo a la GPU.
@@ -332,6 +353,11 @@ final class Renderer: NSObject, MTKViewDelegate {
                                               marcarTraseras: estado.marcarTraseras ? 1 : 0)
             pieza.dibujar(encoder: encoder, viewProjection: viewProjection, colorFoto: fotos.color,
                           interruptores: interruptores)
+        case .malla:
+            PiezaMalla.dibujar(encoder: encoder, pipeline: pipelineMalla, escena: escena,
+                               homografia: homografia(s: estado.parametros.s),
+                               vistaProyeccion: viewProjection, fotos: fotos,
+                               opciones: estado.opcionesMalla)
         case .escena:
             encoder.setRenderPipelineState(pipelineState)
             escena.dibujarObjetos(encoder: encoder, viewProjection: viewProjection)

@@ -118,8 +118,10 @@ struct PivotesPorEspacio {
 /// Qué inversión aplicar: la estrategia, sus factores y el espacio.
 struct ParametrosInversion: Equatable {
     var estrategia: Estrategia = .global
-    /// Factor de inversión del relieve, en [0, 1]. 0 = todo aplanado en el
-    /// pivote; 1 = inversión completa. Es el `s_relieve` de R7.
+    /// Factor de inversión del relieve, en [−1, 1]. −1 = la escena tal cual
+    /// (en la global: d' = d); 0 = todo aplanado en el pivote; 1 = inversión
+    /// completa. Es el `s_relieve` de R7. Los negativos llegaron en v0.4,
+    /// para recorrer G0 → G1 de forma continua.
     var s: Float = 1
     /// Cuánto se voltea el orden entre objetos en la estrategia híbrida,
     /// de −1 a 1. Las otras estrategias lo fijan solas (ver `sOrden`).
