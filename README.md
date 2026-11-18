@@ -11,6 +11,39 @@ geometría con el ángulo al que la gente reporta que la ilusión se rompe.
 
 ![El pasillo texturizado visto desde C](docs/img/pasillo-desde-c.png)
 
+## Qué hay de nuevo en v0.4: G0 → G1
+
+La inversión global en 1/z es una **homografía 3D**: una sola matriz 4×4
+que deja fijo cada rayo que sale de C. Con `Y = X − C`:
+
+    X' = C + Y / q,    q = ℓ·Y + m,    ℓ = (1 + s)·n,    m = −s
+
+donde `n·Y = 1` es el plano pivote. Con `s` de −1 a 1 hay un camino continuo
+de la escena (G0) a la reverspectiva (G1), y desde C ningún paso cambia la
+imagen.
+
+- **Pieza (malla):** en vez de pegar la foto sobre una rejilla, se
+  transforma la malla original en el vertex shader, con sus texturas y
+  mipmaps. La posición va homogénea (`VP·H·X`, sin dividir por q): así la
+  GPU interpola la textura bien y maneja lo que pasa por el infinito. Solo
+  se pinta lo que ve C (prueba contra la foto de distancia).
+- **Modo debug:** aristas de G0 y G1, líneas de visión, puntos de fuga
+  físicos (el infinito de G0 queda a distancia finita en G1), plano pivote
+  y planos del infinito y de fuga.
+- **Medidor de ilusión:** busca el observador rígido que mejor explica lo
+  que ve el visor. Da el giro aparente θ′ (negativo: la escena te sigue), el
+  error en grados de ángulo visual y el θ_max predicho para un umbral.
+- **Cuatro geometrías nuevas:** cubo de esquina, calle con oclusión,
+  esfera y cara (la ilusión de la cara hueca), con texturas procedurales.
+- **Mipmaps en la foto** de la Pieza (foto), con un interruptor.
+
+| Pasillo como malla, θ = 25°, con el punto de fuga físico | Cubo, calle, esfera y cara (malla, θ = 20°) |
+|---|---|
+| ![Pasillo como malla orbitado 25°](docs/img/malla-pasillo-orbita-25.png) | ![Las cuatro geometrías nuevas](docs/img/geometrias-v0.4.png) |
+
+Hay un laboratorio web con la misma matemática para experimentar sin
+compilar: <https://claude.ai/artifact/ELaTJZqCt9jnD8L9SRK6p4>.
+
 ## Qué hace (v0.3)
 
 1. Toma tres fotos de la escena desde una cámara fija C: color, distancia
@@ -39,6 +72,7 @@ geometría con el ángulo al que la gente reporta que la ilusión se rompe.
   baldosa y una puerta al fondo. Un solo objeto con cinco materiales.
 - **Prueba** (la de v0.2: esfera, cubo y piso, ahora con baldosa): se elige
   con el argumento de lanzamiento `--escena prueba`.
+- **Cubo**, **calle**, **esfera** y **cara** (v0.4): `--escena cubo`, etc.
 
 Para pasar el argumento en Xcode: Product → Scheme → Edit Scheme → Run →
 Arguments → "Arguments Passed On Launch" → `+` → `--escena prueba`. En la
@@ -48,8 +82,9 @@ terminal:
 open path/to/ReverspectiveLab.app --args --escena prueba
 ```
 
-Otros argumentos, útiles para capturas repetibles: `--vista pieza`,
-`--orbita 10` (grados alrededor de P) y `--espacio 1/z`.
+Otros argumentos, útiles para capturas repetibles: `--vista pieza` o
+`--vista malla`, `--orbita 10` (grados alrededor de P), `--espacio 1/z`,
+`--s 0.5` (de −1 a 1) y `--debug todo` (todas las capas del modo debug).
 
 ## Requisitos
 
@@ -82,28 +117,34 @@ docs/literate/compilar.sh
   arrastrar. La órbita gira alrededor del centro de la pieza (P).
 - **Desplazar:** Shift + dos dedos, o Shift + botón central y arrastrar.
 - **Zoom:** pellizco en el trackpad, o rueda del mouse.
-- **Panel derecho:** vista, espacio (Distancia / 1/z), estrategia y `s`,
-  paredes, "Ir a C" y datos.
+- **Panel derecho:** vista (Escena / Pieza (foto) / Pieza (malla)), espacio
+  (Distancia / 1/z), estrategia y `s`, controles de la malla, capas del modo
+  debug, paredes, "Ir a C", medidor de ilusión y datos.
 
 ## Estructura
 
 | Carpeta | Contenido |
 |---|---|
 | `ReverspectiveLab/App/` | SwiftUI: ventana, panel, estado compartido |
-| `ReverspectiveLab/Rendering/` | Todo lo que toca Metal: renderer, fotos, pieza, miniaturas, autoprueba |
-| `ReverspectiveLab/Core/` | Matemática pura (sin Metal), probada con `swift test` |
-| `ReverspectiveLab/Scene/` | Escenas (catálogo, pasillo, prueba), objetos y materiales, texturas, formato de vértices |
+| `ReverspectiveLab/Rendering/` | Todo lo que toca Metal: renderer, fotos, pieza (foto y malla), líneas de debug, miniaturas, autoprueba |
+| `ReverspectiveLab/Core/` | Matemática pura (sin Metal), probada con `swift test`: inversión, homografía, guías de debug, medidor de ilusión |
+| `ReverspectiveLab/Scene/` | Escenas (catálogo y seis escenas), objetos y materiales, texturas (Poly Haven y procedurales), formato de vértices |
 | `ReverspectiveLab/Recursos/Texturas/` | Las texturas (lo único que entra al bundle además del código) |
 | `ReverspectiveLab/Shaders/` | Todos los shaders |
 | `Tests/ReverspectiveCoreTests/` | Pruebas del núcleo |
 | `docs/` | Requisitos por release, bitácora (`BITACORA.md`) y capturas (`img/`) |
 | `docs/literate/` | El documento *literate programming* de v0.3 (fuente, script y extractor de fragmentos) |
 
-La bitácora tiene una entrada por hito y, al final, el guion de la demo. El
+Los requisitos de cada release están en `docs/` (v0.4:
+`docs/reverspective-lab-requisitos-v0.4.md`). La bitácora tiene una entrada por hito y, al final, el guion de la demo. El
 documento literate (`docs/literate/reverspective-v0.3.tex`) explica todo el
 código de v0.3 en orden de lectura, citado de los archivos reales.
 
 ## Créditos de las texturas
+
+Las escenas de v0.4 usan texturas procedurales, pintadas en código
+(`ReverspectiveLab/Scene/TexturasProcedurales.swift`). Las del pasillo y la
+escena de prueba:
 
 Todas de [Poly Haven](https://polyhaven.com), licencia
 [CC0](https://polyhaven.com/license) (dominio público). Se usa solo el mapa
