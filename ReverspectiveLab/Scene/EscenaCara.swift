@@ -22,18 +22,18 @@ enum EscenaCara {
     static let idCara: UInt16 = 1
     static let idPared: UInt16 = 2
 
-    static let baseZ: Float = -4.2
+    nonisolated static let baseZ: Float = -4.2
     static let paredZ: Float = -5
     /// Semiejes del óvalo de la cara, en metros.
-    static let semiancho: Float = 0.62
-    static let semialto: Float = 0.85
+    nonisolated static let semiancho: Float = 0.62
+    nonisolated static let semialto: Float = 0.85
 
     // lp> cara-alto
     /// Cuánto sobresale la cara hacia C en el punto (x, y), con x e y de −1
     /// a 1 sobre el óvalo. Una cúpula más bultos gaussianos: nariz, punta,
     /// cejas, cuencas de los ojos (negativas), labios, mentón y pómulos. Los
     /// mismos rasgos que pinta la textura `.piel`.
-    static func alto(x: Float, y: Float) -> Float {
+    nonisolated static func alto(x: Float, y: Float) -> Float {
         func g(_ cx: Float, _ cy: Float, _ sx: Float, _ sy: Float) -> Float {
             exp(-(((x - cx) / sx) * ((x - cx) / sx) + ((y - cy) / sy) * ((y - cy) / sy)))
         }
@@ -50,7 +50,12 @@ enum EscenaCara {
     // lp< cara-alto
 
     /// El punto de la cara para (a, b) en [0, 1]².
-    static func punto(a: Float, b: Float) -> SIMD3<Float> {
+    ///
+    /// `nonisolated` (igual que `alto` y las medidas): el proyecto aísla
+    /// todo en el main actor por defecto, y esta función se pasa como
+    /// closure a `Construir.relieve`, que no lo está. Es matemática pura,
+    /// sin estado: se puede llamar desde cualquier hilo.
+    nonisolated static func punto(a: Float, b: Float) -> SIMD3<Float> {
         let x = 2 * a - 1, y = 2 * b - 1
         return [semiancho * x, semialto * y, baseZ + alto(x: x, y: y)]
     }
