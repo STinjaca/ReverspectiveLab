@@ -2,6 +2,7 @@
 //  El panel lateral con los controles de la demo: qué se ve, cómo se
 //  invierte, dónde está el visor y los datos de la inversión.
 
+import Charts
 import SwiftUI
 
 struct PanelControl: View {
@@ -92,6 +93,8 @@ struct PanelControl: View {
                 }
             }
 
+            medidor
+
             Section("Datos") {
                 pivotes
                 LabeledContent("Paredes") {
@@ -127,6 +130,65 @@ struct PanelControl: View {
             }
         }
     }
+
+    // lp> panel-medidor
+    /// El medidor de ilusión (R21): lo que se mide para el visor actual, θ_max
+    /// para el umbral elegido y la curva del error contra θ.
+    @ViewBuilder private var medidor: some View {
+        Section("Medidor de ilusión") {
+            if let m = estado.medicion {
+                LabeledContent("θ del visor") { grados(m.theta, decimales: 1) }
+                LabeledContent("Giro aparente θ′") { grados(m.thetaAparente, decimales: 1) }
+                if abs(m.theta) > 0.5 {
+                    let razon = m.thetaAparente / m.theta
+                    LabeledContent("θ′/θ") {
+                        Text("\(razon, format: .number.precision(.fractionLength(2)))\(razon < 0 ? " (te sigue)" : "")")
+                            .monospacedDigit()
+                    }
+                }
+                LabeledContent("Error de ilusión") {
+                    Text("\(m.errorGrados, format: .number.precision(.fractionLength(2)))° · \(m.errorPixeles, format: .number.precision(.fractionLength(1))) px")
+                        .monospacedDigit()
+                        .foregroundStyle(m.errorGrados > estado.umbralIlusion ? Color.red : Color.primary)
+                }
+            } else {
+                LabeledContent("Medición", value: "calculando…")
+            }
+            LabeledContent("Umbral = \(estado.umbralIlusion, format: .number.precision(.fractionLength(1)))°") {
+                Slider(value: $estado.umbralIlusion, in: 0.1...5)
+            }
+            .help("Error a partir del cual se considera rota la ilusión. Es una hipótesis: calibrarla con personas es la pregunta de investigación")
+            let (neg, pos) = MedidorIlusion.thetaMax(estado.curvaIlusion, umbral: estado.umbralIlusion)
+            LabeledContent("θ_max predicho") {
+                Text("−\(texto(neg)) / +\(texto(pos))").monospacedDigit()
+            }
+            if !estado.curvaIlusion.isEmpty {
+                Chart {
+                    ForEach(estado.curvaIlusion, id: \.theta) { m in
+                        LineMark(x: .value("θ", m.theta), y: .value("Error", m.errorGrados))
+                    }
+                    RuleMark(y: .value("Umbral", estado.umbralIlusion))
+                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                        .foregroundStyle(.secondary)
+                    if let m = estado.medicion, abs(m.theta) <= 30 {
+                        RuleMark(x: .value("θ actual", m.theta)).foregroundStyle(.orange)
+                    }
+                }
+                .chartXAxisLabel("θ (°)")
+                .chartYAxisLabel("error (°)")
+                .frame(height: 120)
+            }
+        }
+    }
+
+    private func grados(_ x: Float, decimales: Int) -> some View {
+        Text("\(x, format: .number.precision(.fractionLength(decimales)))°").monospacedDigit()
+    }
+
+    private func texto(_ x: Float?) -> String {
+        x.map { "\(Int($0.rounded()))°" } ?? "> 30°"
+    }
+    // lp< panel-medidor
 
     /// Un binding a "esta capa está en el conjunto": SwiftUI necesita un
     /// `Binding<Bool>` por toggle y el estado guarda un `Set`.

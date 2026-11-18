@@ -63,6 +63,17 @@ final class EstadoVisor {
     var porcentajeRecortados: Float = 0
     /// % de triángulos válidos que son pared.
     var porcentajeParedes: Float = 0
+    /// Umbral del medidor de ilusión, en grados de ángulo visual: a partir
+    /// de cuánto error se considera rota la ilusión. Es una hipótesis; la
+    /// pregunta de investigación es calibrarlo con personas.
+    var umbralIlusion: Float = 1
+    /// La medición del medidor para el visor actual (R21), o `nil` mientras
+    /// se calcula la primera.
+    var medicion: MedicionIlusion?
+    /// El barrido de θ = −30…30° con la homografía actual, para la curva y
+    /// para θ_max.
+    var curvaIlusion: [MedicionIlusion] = []
+
     /// Resultado de la autoprueba de arranque (vacío en Release).
     var autoprueba: [Chequeo] = []
 
