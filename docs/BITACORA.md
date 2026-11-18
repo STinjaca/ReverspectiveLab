@@ -752,6 +752,26 @@ triángulo que cruzaba el infinito. Ver "Desviaciones".
 
 ---
 
+## R19 — Mipmaps en la foto de color (v0.4)
+
+**Qué se hizo**
+
+- `fotos.color` se crea con mipmaps. `PasadaFotos.tomar` los genera con un
+  blit (`generateMipmaps`) en el mismo command buffer, después de la pasada.
+- `PiezaUniforms` (Swift y Metal, ahora 12 bytes) lleva `usarMipmaps`;
+  `fs_pieza` elige entre un sampler con mipmaps lineales y anisotropía 8 y
+  el lineal de antes.
+- Panel: "Mipmaps en la foto" (en la vista Pieza (foto)).
+- Desde C cada píxel de pantalla cubre uno de la foto y se usa el nivel 0:
+  las autopruebas siguen en 0.00/255.
+
+**Por qué (lo que dijo el profesor).** La ilusión vive de las líneas de la
+textura. Cuando la pieza se ve de lado, las baldosas quedan apretadas y,
+sin mipmaps, cada píxel lee una casi al azar: moiré justo en las líneas que
+sostienen la perspectiva.
+
+---
+
 ## Desviaciones
 
 - **R4.5 compara solo el interior de la imagen.** Contando todos los píxeles
