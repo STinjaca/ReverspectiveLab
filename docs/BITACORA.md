@@ -772,6 +772,45 @@ sostienen la perspectiva.
 
 ---
 
+## R20 — Geometrías nuevas (v0.4)
+
+**Qué se hizo**
+
+- Cuatro escenas, cada una en su archivo y con las medidas y los valores
+  esperados en el encabezado: `cubo` (caja de esquina sobre un piso),
+  `calle` (nueve edificios, cada uno con su ID, con oclusión entre ellos),
+  `esfera` (sobre un piso, delante de una pared) y `cara` (un relieve de
+  cara delante de una pared: la ilusión de la cara hueca).
+- `TexturasProcedurales`: nueve texturas pintadas en código (tabla
+  `TexturaProcedural`, una función píxel → color por caso), con mipmaps de
+  la GPU. Sin descargas ni créditos.
+- `Construir`: planos, cajas, esferas, giros y `relieve` (una malla propia en
+  el formato de `VerticeEscena`, para la cara).
+- Cada escena declara sus guías del modo debug.
+- Autoprueba nueva para todas las escenas: `z_min > D/2`. 9/9 en las seis.
+
+**Medido (N = 1024)**
+
+| Escena | z_min | D | z_min/D | Malla desde C |
+|---|---|---|---|---|
+| pasillo | 2.900 | 4.092 | 0.709 | 0.00/255 |
+| prueba | 2.417 | 4.143 | 0.583 | 0.34/255 |
+| cubo | 2.358 | 3.618 | 0.652 | 1.30/255 |
+| calle | 3.867 | 6.121 | 0.632 | 2.05/255 |
+| esfera | 3.100 | 5.200 | 0.596 | 0.01/255 |
+| cara | 3.607 | 5.000 | 0.721 | 0.00/255 |
+
+La diferencia de la malla sube en las escenas con oclusión (cubo, calle):
+en los bordes donde un objeto tapa a otro, el filtro de visibilidad decide
+por píxel de la foto y algunos píxeles del borde quedan del otro lado.
+
+**Lo que se ve.** En la esfera y la calle, la pieza tiene huecos oscuros
+donde C no ve nada (la pared detrás de la esfera, el piso detrás de los
+edificios): no hay qué pintar ahí. Desde C no se notan, porque quedan
+tapados. Orbitando, son la primera pista de que algo no cuadra.
+
+---
+
 ## Desviaciones
 
 - **R4.5 compara solo el interior de la imagen.** Contando todos los píxeles
@@ -858,6 +897,12 @@ sostienen la perspectiva.
   sin dividir deja que la GPU recorte en homogéneas e interpole lineal en G0:
   hace sola la corrección y maneja el infinito. El interruptor "Corrección q"
   quedó como "dividir o no dividir".
+
+- **R20.3: `z_min > D/2` en vez de `z_min > 0.6·D` como chequeo.** El 0.6
+  de R13.3 era un margen de diseño para el pasillo. La condición dura es
+  D/2 (con s = 1, lo que esté más cerca se va al infinito). El chequeo
+  exige D/2 y muestra la razón; la escena de prueba de v0.2 queda en 0.58 y
+  la esfera en 0.60.
 
 ## Cómo correr la demo
 
