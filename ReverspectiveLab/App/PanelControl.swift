@@ -13,8 +13,9 @@ struct PanelControl: View {
         Form {
             Section("Vista") {
                 Picker("Vista", selection: $estado.modo) {
-                    Text("Escena original").tag(ModoVista.escena)
-                    Text("Pieza invertida").tag(ModoVista.pieza)
+                    Text("Escena").tag(ModoVista.escena)
+                    Text("Pieza (foto)").tag(ModoVista.pieza)
+                    Text("Pieza (malla)").tag(ModoVista.malla)
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
@@ -36,9 +37,9 @@ struct PanelControl: View {
                     }
                 }
                 LabeledContent("s = \(estado.parametros.s, format: .number.precision(.fractionLength(2)))") {
-                    Slider(value: $estado.parametros.s, in: 0...1)
+                    Slider(value: $estado.parametros.s, in: -1...1)
                 }
-                .help("Cuánto se invierte el relieve: 0 = plano, 1 = inversión completa")
+                .help("De G0 a G1: −1 = la escena, 0 = plano (un cuadro), 1 = inversión completa")
                 // Solo la híbrida deja elegir s_orden; las otras lo fijan solas.
                 if estado.parametros.estrategia == .hibrida {
                     LabeledContent("s_orden = \(estado.parametros.sOrdenHibrida, format: .number.precision(.fractionLength(2)))") {
@@ -46,6 +47,10 @@ struct PanelControl: View {
                     }
                     .help("Cuánto se invierte el orden entre objetos: −1 = como Por objeto, igual a s = como Global")
                 }
+            }
+
+            if estado.modo == .malla {
+                malla
             }
 
             Section("Paredes") {
@@ -82,6 +87,26 @@ struct PanelControl: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    /// Controles de la vista malla (G0 → G1). Solo la homografía global:
+    /// las estrategias por objeto e híbrida serían una H por pedazos.
+    @ViewBuilder private var malla: some View {
+        Section("Malla (G0 → G1)") {
+            Text("Homografía global en 1/z: la estrategia y el espacio de arriba no aplican.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Toggle("Corrección q de la textura", isOn: $estado.opcionesMalla.correccionQ)
+                .help("Posición homogénea H·X: la GPU interpola la textura lineal en G0. Apagado: se divide por q y la textura se tuerce dentro de cada triángulo")
+            Toggle("Solo lo que ve C", isOn: $estado.opcionesMalla.soloLoQueVeC)
+                .help("Descartar lo que no está en la foto de distancia. Apagado: aparece la geometría escondida")
+            LabeledContent("Giro del pivote = \(estado.pivoteGiro, format: .number.precision(.fractionLength(0)))°") {
+                Slider(value: $estado.pivoteGiro, in: -40...40)
+            }
+            LabeledContent("Inclinación = \(estado.pivoteInclinacion, format: .number.precision(.fractionLength(0)))°") {
+                Slider(value: $estado.pivoteInclinacion, in: -40...40)
+            }
+        }
     }
 
     /// Los pivotes que usa la estrategia elegida, en el espacio elegido: D en

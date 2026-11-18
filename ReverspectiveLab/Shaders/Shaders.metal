@@ -349,3 +349,131 @@ fragment float4 fs_pieza(PiezaOut in [[stage_in]],
     }
     return float4(rgb, 1.0);
 }
+
+// MARK: - Pieza como malla (G0 → G1, v0.4)
+
+// lp> malla-uniforms-metal
+/// Lo que necesita la malla transformada (buffer 3, vertex y fragment). El
+/// mismo struct existe en Swift (`MallaUniforms` en PiezaMalla.swift): se
+/// cambian los dos en el mismo commit.
+struct MallaUniforms {
+    float4x4 homografia;        // H en el mundo: T(C)·H·T(−C)
+    float4x4 vistaProyeccion;   // la del visor (Uniforms.mvpMatrix trae el modelo pegado)
+    float4x4 vistaProyeccionC;  // la de C, para mirar en la foto de distancia
+    float4 centroC;             // xyz = C
+    uint correccionQ;           // 1 = posición homogénea (lo correcto); 0 = dividir por q
+    uint visibilidad;           // 1 = descartar lo que C no ve
+    float margen;               // tolerancia relativa al comparar con la foto
+    float relleno;              // para que el tamaño sea múltiplo de 16
+};
+static_assert(sizeof(MallaUniforms) == 224, "MallaUniforms tiene que medir lo mismo que en Swift");
+// lp< malla-uniforms-metal
+
+/// Lo que sale de `vs_malla`: los atributos de G0 tal cual. Cuáles se
+/// interpolan bien depende de cómo se entregue la posición (ver `vs_malla`).
+struct MallaOut {
+    float4 position [[position]];
+    /// q ≥ 0: el rasterizador recorta lo que tiene q < 0 (no tiene imagen).
+    float recorteQ [[clip_distance]] [1];
+    float3 g0;          // posición de G0, en el mundo
+    float3 normal;      // normal de G0
+    float2 uv;
+};
+
+/// Lo mismo que `MallaOut`, visto desde el fragment shader. Metal no deja
+/// que un `[[clip_distance]]` entre como `[[stage_in]]` (el recorte ya se
+/// hizo); los demás campos se emparejan por nombre.
+struct MallaFragmentoIn {
+    float4 position [[position]];
+    float3 g0;
+    float3 normal;
+    float2 uv;
+};
+
+// lp> vs-malla
+/// Vertex shader de la malla: lleva cada vértice de G0 a G1 con la
+/// homografía y lo proyecta con la cámara del visor.
+///
+/// **La posición va homogénea, sin dividir por q.** `H·X = (C·q + Y, q)` es
+/// el punto de G1 en coordenadas homogéneas. Si se le pasa así al
+/// rasterizador (`vistaProyeccion · H·X`), la GPU hace todo lo demás:
+/// - **Interpola bien la textura.** La GPU interpola los atributos
+///   linealmente en el espacio de recorte, antes de dividir por w. Ese
+///   espacio es una transformación lineal de G0 (H y la proyección son
+///   matrices), así que la UV, la normal y el punto de G0 salen lineales en
+///   G0, que es lo correcto. Dividir aquí por q haría que se interpolaran
+///   lineales en G1: la textura se tuerce dentro de cada triángulo.
+/// - **Maneja el infinito.** Un triángulo con un vértice más cerca de C que
+///   el plano que se va al infinito (q < 0) pasa por el infinito en G1. En
+///   homogéneas es un triángulo normal; el recorte (`recorteQ = q ≥ 0`) se
+///   queda con la parte que sí tiene imagen. En el pasillo pasa con la boca:
+///   está a 2 m y el plano de fuga, a D/2 ≈ 2.05.
+///
+/// Con `correccionQ = 0` se divide a propósito, para ver la diferencia.
+vertex MallaOut vs_malla(VertexIn in [[stage_in]],
+                         constant Uniforms &uniforms [[buffer(1)]],
+                         constant MallaUniforms &m [[buffer(3)]]) {
+    float4 mundo = uniforms.modelMatrix * float4(in.position, 1.0);
+    float4 h = m.homografia * mundo;            // (C·q + Y, q)
+
+    MallaOut out;
+    out.position = m.correccionQ != 0
+        ? m.vistaProyeccion * h                              // homogénea
+        : m.vistaProyeccion * float4(h.xyz / h.w, 1.0);      // dividida: interpola en G1
+    out.recorteQ[0] = h.w;
+    out.g0 = mundo.xyz;
+    out.normal = (uniforms.modelMatrix * float4(in.normal, 0.0)).xyz;
+    out.uv = in.uv;
+    return out;
+}
+// lp< vs-malla
+
+// lp> fs-malla
+/// Fragment shader de la malla: con el punto de G0 de este píxel (ya
+/// interpolado bien, ver `vs_malla`), mira si C lo ve y lo pinta como en la
+/// foto.
+///
+/// **Visibilidad.** H invierte el orden a lo largo de cada rayo: lo que C
+/// no veía (la cara de atrás de la esfera, el piso debajo del cubo) quedaría
+/// delante. Por eso solo se pinta lo que está en la foto: se proyecta el
+/// punto de G0 con la cámara C, se lee la foto de distancia en ese píxel y
+/// se descarta si el punto está más lejos (con un margen). Es un *shadow
+/// map* visto desde C. También se descarta lo que cae fuera de la foto.
+///
+/// **Luz pintada.** Se sombrea en G0 con `sombrear` y con la cámara en C
+/// (el Renderer pone `scene.cameraPosition = C`): la luz no depende de la
+/// forma de G1 ni de dónde esté el visor, igual que en la foto.
+fragment float4 fs_malla(MallaFragmentoIn in [[stage_in]],
+                         constant Uniforms &uniforms [[buffer(1)]],
+                         constant SceneUniforms &scene [[buffer(2)]],
+                         constant MallaUniforms &m [[buffer(3)]],
+                         texture2d<float> textura [[texture(0)]],
+                         texture2d<float> distanciaC [[texture(1)]]) {
+    VertexOut g0;
+    g0.position = in.position;
+    g0.worldPosition = in.g0;
+    g0.worldNormal = in.normal;
+    g0.uv = in.uv;
+
+    if (m.visibilidad != 0) {
+        float4 clip = m.vistaProyeccionC * float4(g0.worldPosition, 1.0);
+        if (clip.w <= 0.0) {
+            discard_fragment();
+        }
+        float2 ndc = clip.xy / clip.w;
+        if (abs(ndc.x) > 1.0 || abs(ndc.y) > 1.0) {
+            discard_fragment();
+        }
+        // NDC → píxel de la foto (fila 0 arriba, como en `Rayos.swift`).
+        uint2 tam = uint2(distanciaC.get_width(), distanciaC.get_height());
+        float2 uvFoto = float2((ndc.x + 1.0) * 0.5, (1.0 - ndc.y) * 0.5);
+        uint2 pixel = min(uint2(uvFoto * float2(tam)), tam - 1);
+        float dFoto = distanciaC.read(pixel).r;
+        float d = distance(g0.worldPosition, m.centroC.xyz);
+        if (dFoto <= 0.0 || d > dFoto * (1.0 + m.margen)) {
+            discard_fragment();
+        }
+    }
+    return float4(sombrear(g0, uniforms, scene, textura, muestreoEscena), 1.0);
+}
+// lp< fs-malla
