@@ -1014,6 +1014,20 @@ el visor de vuelta en C).
   exige D/2 y muestra la razón; la escena de prueba de v0.2 queda en 0.58 y
   la esfera en 0.60.
 
+- **R21.3: aviso de Swift Charts en la consola, sin arreglar.** Al mostrar
+  la curva del medidor, la consola imprime una vez: `Charts: Custom
+  UnitPoint values are not supported in AxisValueLabel's anchor property.
+  Please use leading, topLeading, center, etc.` El código no pone ningún
+  `anchor`: el gráfico solo usa `AxisMarks(values:)`, `chartXAxisLabel` y
+  `chartYAxisLabel` (`App/PanelControl.swift`), así que el aviso sale de
+  dentro de Charts. No se probó qué modificador lo dispara. Es inofensivo:
+  la curva se dibuja y no hay errores de validación de Metal. Revisando la
+  curva a mano (19 nov) salieron dos detalles más, también sin arreglar: la
+  etiqueta "30" del eje θ no aparece (se ven −30, −15, 0 y 15), y el θ_max
+  del panel sale ±8° en el pasillo y no ±7° como en la consola, porque el
+  barrido del panel va de 2° en 2° (`Renderer.swift`, `paso: 2`) y el de la
+  consola de 1° en 1°.
+
 ## Cómo correr la demo
 
 ### v0.4 (G0 → G1)
