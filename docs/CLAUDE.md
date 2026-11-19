@@ -2,8 +2,10 @@
 
 App macOS (SwiftUI + Metal + ModelIO) que genera reverspectivas a partir de
 escenas 3D. Proyecto final de Computación Visual Interactiva (Uniandes).
-Autor: Santiago. Él escribe gran parte del código y está aprendiendo Swift y
-Metal: el código tiene que poder leerse y aprenderse.
+Autor: Santiago. La implementación es asistida por Claude Code; Santiago
+define la pregunta de investigación, el diseño y las especificaciones (los
+requisitos de cada release) y valida a mano cada entrega. Está aprendiendo
+Swift y Metal: el código tiene que poder leerse y aprenderse.
 
 ## Estructura
 - `App/` — SwiftUI: ventana, `MetalView` (NSViewRepresentable) y panel.
