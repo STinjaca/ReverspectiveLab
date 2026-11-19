@@ -438,6 +438,50 @@ vertex MallaOut vs_malla(VertexIn in [[stage_in]],
 }
 // lp< vs-malla
 
+// lp> visibilidad-suave
+/// ¿C ve el punto que está a distancia `d` de C, si la foto de distancia
+/// guarda `dFoto` en un píxel vecino? 1 o 0. Un píxel de fondo
+/// (`dFoto = 0`) no tiene nada: cuenta como "no se ve".
+static float vePixel(texture2d<float> distanciaC, int2 pixel, int2 tam, float d, float margen) {
+    float dFoto = distanciaC.read(uint2(clamp(pixel, int2(0), tam - 1))).r;
+    return (dFoto > 0.0 && d <= dFoto * (1.0 + margen)) ? 1.0 : 0.0;
+}
+
+/// Qué fracción del punto ve C, de 0 a 1 (R25.1). Es el PCF de las
+/// sombras (*percentage-closer filtering*): en vez de comparar con un solo
+/// píxel de la foto de distancia y quedarse con sí o no, se compara con los
+/// vecinos y se promedian las **respuestas** (no las distancias: promediar
+/// distancias en un borde daría una distancia que no es de ningún objeto).
+///
+/// **Por qué pesos bilineales sobre 2×2 y no un promedio plano de 3×3.**
+/// Se probaron los dos (bitácora, R25). Con los pesos bilineales:
+/// - En el centro de un píxel de la foto el peso es todo de ese píxel: el
+///   resultado es idéntico al de antes y la autoprueba desde C no se mueve.
+/// - Entre dos centros la respuesta pasa de 0 a 1 en línea recta: el borde
+///   se vuelve una rampa de un píxel de la foto en vez de un escalón.
+/// El 3×3 plano reparte cada respuesta en 3 píxeles: el borde queda más
+/// borroso y, peor, lo que está junto a un objeto que lo tapa nunca llega a
+/// 1 (en el centro del píxel vecino da 6/9). Con alpha-to-coverage eso es
+/// un halo: se ve el fondo negro a través de la superficie.
+///
+/// `uvFoto` va de 0 a 1 sobre la foto (fila 0 arriba). El centro del
+/// píxel (i, j) está en (i + 0.5, j + 0.5) / tam: restar 0.5 deja el punto
+/// en "coordenadas de centros", donde la parte entera dice cuál es el
+/// vecino de arriba a la izquierda y la fraccionaria, cuánto pesa cada uno.
+static float fraccionVisible(texture2d<float> distanciaC, float2 uvFoto, float d, float margen) {
+    int2 tam = int2(distanciaC.get_width(), distanciaC.get_height());
+    float2 p = uvFoto * float2(tam) - 0.5;
+    float2 base = floor(p);
+    float2 f = p - base;
+    int2 b = int2(base);
+    float v00 = vePixel(distanciaC, b,              tam, d, margen);
+    float v10 = vePixel(distanciaC, b + int2(1, 0), tam, d, margen);
+    float v01 = vePixel(distanciaC, b + int2(0, 1), tam, d, margen);
+    float v11 = vePixel(distanciaC, b + int2(1, 1), tam, d, margen);
+    return mix(mix(v00, v10, f.x), mix(v01, v11, f.x), f.y);
+}
+// lp< visibilidad-suave
+
 // lp> fs-malla
 /// Fragment shader de la malla: con el punto de G0 de este píxel (ya
 /// interpolado bien, ver `vs_malla`), mira si C lo ve y lo pinta como en la
@@ -446,9 +490,17 @@ vertex MallaOut vs_malla(VertexIn in [[stage_in]],
 /// **Visibilidad.** H invierte el orden a lo largo de cada rayo: lo que C
 /// no veía (la cara de atrás de la esfera, el piso debajo del cubo) quedaría
 /// delante. Por eso solo se pinta lo que está en la foto: se proyecta el
-/// punto de G0 con la cámara C, se lee la foto de distancia en ese píxel y
-/// se descarta si el punto está más lejos (con un margen). Es un *shadow
-/// map* visto desde C. También se descarta lo que cae fuera de la foto.
+/// punto de G0 con la cámara C y se compara su distancia a C con la foto de
+/// distancia alrededor de ese píxel (`fraccionVisible`). Es un *shadow
+/// map* visto desde C. Lo que cae fuera de la foto se descarta.
+///
+/// **Bordes suaves: la fracción va en el alfa, y el alfa va a la
+/// cobertura.** El pipeline tiene *alpha-to-coverage* (ver
+/// `PiezaMalla.crearPipeline`): con MSAA de 4 muestras, alfa = 0.5 pinta 2
+/// de las 4 muestras del píxel y las otras 2 se quedan con lo que hay
+/// detrás. Al resolver el MSAA el borde sale mezclado, sin mezcla alfa:
+/// no importa el orden de dibujo y el z-buffer sigue funcionando por
+/// muestra. Con alfa 0 no hay nada que pintar y se descarta.
 ///
 /// **Luz pintada.** Se sombrea en G0 con `sombrear` y con la cámara en C
 /// (el Renderer pone `scene.cameraPosition = C`): la luz no depende de la
@@ -465,6 +517,7 @@ fragment float4 fs_malla(MallaFragmentoIn in [[stage_in]],
     g0.worldNormal = in.normal;
     g0.uv = in.uv;
 
+    float cobertura = 1.0;      // sin el filtro de visibilidad, todo se pinta
     if (m.visibilidad != 0) {
         float4 clip = m.vistaProyeccionC * float4(g0.worldPosition, 1.0);
         if (clip.w <= 0.0) {
@@ -474,17 +527,15 @@ fragment float4 fs_malla(MallaFragmentoIn in [[stage_in]],
         if (abs(ndc.x) > 1.0 || abs(ndc.y) > 1.0) {
             discard_fragment();
         }
-        // NDC → píxel de la foto (fila 0 arriba, como en `Rayos.swift`).
-        uint2 tam = uint2(distanciaC.get_width(), distanciaC.get_height());
+        // NDC → (0…1) sobre la foto, fila 0 arriba (como en `Rayos.swift`).
         float2 uvFoto = float2((ndc.x + 1.0) * 0.5, (1.0 - ndc.y) * 0.5);
-        uint2 pixel = min(uint2(uvFoto * float2(tam)), tam - 1);
-        float dFoto = distanciaC.read(pixel).r;
         float d = distance(g0.worldPosition, m.centroC.xyz);
-        if (dFoto <= 0.0 || d > dFoto * (1.0 + m.margen)) {
+        cobertura = fraccionVisible(distanciaC, uvFoto, d, m.margen);
+        if (cobertura <= 0.0) {
             discard_fragment();
         }
     }
-    return float4(sombrear(g0, uniforms, scene, textura, muestreoEscena), 1.0);
+    return float4(sombrear(g0, uniforms, scene, textura, muestreoEscena), cobertura);
 }
 // lp< fs-malla
 

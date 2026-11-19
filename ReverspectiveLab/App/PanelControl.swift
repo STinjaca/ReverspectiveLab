@@ -35,15 +35,36 @@ struct PanelControl: View {
 
     private var inversion: some View {
         Section {
+            // lp> panel-estrategia
+            Picker("Estrategia", selection: $estado.parametros.estrategia) {
+                ForEach(Estrategia.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .help("Global: una homografía para toda la escena. Por objeto: cada objeto gira alrededor de su propio pivote. Híbrida: entre las dos, según s_orden.")
             FilaDeslizador(titulo: "s", valor: $estado.parametros.s, rango: -1...1,
                            rotulos: ["escena", "cuadro", "inversa"],
                            ayuda: "De G0 a G1: −1 es la escena, 0 un cuadro plano y 1 la reverspectiva. Desde C la imagen no cambia.")
+            // Siempre presente (para que nada se mueva); solo se usa en la híbrida.
+            FilaDeslizador(titulo: "s_orden", valor: $estado.parametros.sOrdenHibrida, rango: -1...1,
+                           rotulos: ["por objeto", "", "global"],
+                           ayuda: "Cuánto se invierte el orden entre objetos: −1 = como Por objeto; igual a s = como Global.")
+                .disabled(estado.parametros.estrategia != .hibrida)
+            // lp< panel-estrategia
         } header: {
             Text("Inversión")
         } footer: {
-            Text(esPieza ? "Desde C la imagen no cambia: orbita para ver la pieza."
-                         : "Pasa a Pieza (⌘2) para ver la inversión.")
+            Text(pie)
         }
+    }
+
+    /// El pie de Inversión: qué hacer si no se ve la pieza, y los `s`
+    /// propios que haya (vienen de `--s-objeto`).
+    private var pie: String {
+        guard esPieza else { return "Pasa a Pieza (⌘2) para ver la inversión." }
+        let propios = estado.sPorObjeto.sorted { $0.key < $1.key }
+            .map { "\($0.key) = \(String(format: "%.2f", $0.value))" }
+        return "Desde C la imagen no cambia: orbita para ver la pieza."
+            + (propios.isEmpty ? "" : " s propio: " + propios.joined(separator: ", ") + ".")
     }
 
     // MARK: - Medidor
