@@ -20,6 +20,11 @@ struct IndicadorVisor: View {
                 .opacity(esPieza ? 1 : 0.4)
             PildoraIlusion(estado: EstadoIlusion(medicion: medicion, s: estado.parametros.s,
                                                  umbral: estado.umbralIlusion, aplica: esPieza))
+            if estado.modo == .pieza {
+                // La pieza de la foto pegada (v0.3) solo se abre con
+                // `--vista foto`; se avisa para no confundirla con la malla.
+                Text("foto pegada (v0.3)").font(.caption).foregroundStyle(.secondary)
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 7)

@@ -320,8 +320,10 @@ final class Renderer: NSObject, MTKViewDelegate {
             pedidoCurva += 1
             let pedido = pedidoCurva
             colaMedidor.async { [weak self] in
+                // De 1° en 1°, como la línea de la consola: con pasos de 2° el
+                // panel decía ±8° donde la consola decía ±7° (R24.2).
                 let curva = MedidorIlusion.barrido(homografia: h, muestras: muestras, camaraC: camaraC, p: p,
-                                                   rango: 30, paso: 2)
+                                                   rango: 30, paso: 1)
                 DispatchQueue.main.async {
                     guard let self, pedido == self.pedidoCurva else { return }
                     self.estado.curvaIlusion = curva

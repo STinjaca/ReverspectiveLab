@@ -123,8 +123,11 @@ final class EstadoVisor {
 
     /// Pose inicial pedida al lanzar la app, para que las capturas de la
     /// bitácora y del PDF se puedan repetir exactas:
-    /// - `--vista pieza` o `--vista malla`: arranca mostrando la pieza
-    ///   (foto o malla);
+    /// - `--vista pieza`: arranca mostrando la pieza (la malla);
+    ///   `--vista foto`: la pieza de la foto pegada (v0.3), que ya no está en
+    ///   el panel;
+    /// - `--sin-correccion-q`, `--sin-visibilidad`, `--sin-mipmaps`: apagan
+    ///   las demostraciones de v0.4 que salieron del panel;
     /// - `--s 0.5`: arranca con ese `s` (de −1 a 1);
     /// - `--debug todo`: arranca con todas las capas del modo debug;
     /// - `--fotos`: arranca mostrando las fotos de C;
@@ -139,10 +142,14 @@ final class EstadoVisor {
             return argumentos[i + 1]
         }
         switch valor("--vista") {
-        case "pieza": modo = .pieza
-        case "malla": modo = .malla
+        case "pieza", "malla": modo = .malla
+        case "foto": modo = .pieza          // la pieza de v0.3 (foto pegada), fuera del panel desde v0.5
         default: break
         }
+        // Las demostraciones de v0.4 que salieron del panel en v0.5 (R24).
+        if argumentos.contains("--sin-correccion-q") { opcionesMalla.correccionQ = false }
+        if argumentos.contains("--sin-visibilidad") { opcionesMalla.soloLoQueVeC = false }
+        if argumentos.contains("--sin-mipmaps") { mipmapsFoto = false }
         if let s = valor("--s").flatMap(Float.init) { parametros.s = min(max(s, -1), 1) }
         if valor("--debug") == "todo" { capasDebug = Set(CapaDebug.allCases) }
         if argumentos.contains("--fotos") { mostrarFotos = true }
