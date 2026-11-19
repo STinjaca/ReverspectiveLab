@@ -85,11 +85,14 @@ terminal:
 open path/to/ReverspectiveLab.app --args --escena prueba
 ```
 
-Otros argumentos, útiles para capturas repetibles: `--vista pieza` o
-`--vista malla`, `--orbita 10` (grados alrededor de P), `--s 0.5` (de −1 a
-1), `--debug todo` (todas las capas del modo debug) y `--fotos` (las fotos
-de C en el visor). La pieza invierte en 1/z; para comparar con el espacio
-de v0.2: `--espacio Distancia`.
+Otros argumentos, útiles para capturas repetibles: `--vista pieza`,
+`--orbita 10` (grados alrededor de P), `--s 0.5` (de −1 a 1), `--debug todo`
+(todas las capas) y `--fotos` (las fotos de C en el visor).
+
+Lo que salió del panel en v0.5 sigue disponible como argumento, para
+comparar: `--vista foto` (la pieza de v0.3, con la foto pegada sobre la
+rejilla), `--espacio Distancia` (el espacio de v0.2), `--sin-correccion-q`,
+`--sin-visibilidad` y `--sin-mipmaps`.
 
 ## Requisitos
 
@@ -122,15 +125,14 @@ docs/literate/compilar.sh
   arrastrar. La órbita gira alrededor del centro de la pieza (P).
 - **Desplazar:** Shift + dos dedos, o Shift + botón central y arrastrar.
 - **Zoom:** pellizco en el trackpad, o rueda del mouse.
-- **Barra de herramientas:** la escena; la vista (⌘1 Escena, ⌘2 Pieza
-  (foto), ⌘3 Pieza (malla)); Ir a C (⌘0); reiniciar la órbita; Fotos de C
-  (⇧⌘F) e inspector (⌥⌘I).
+- **Barra de herramientas:** la escena; la vista (⌘1 Escena, ⌘2 Pieza);
+  Ir a C (⌘0); reiniciar la órbita; Fotos de C (⇧⌘F) e inspector (⌥⌘I).
 - **Sobre el visor:** θ (dónde está el visor), θ′ (dónde "cree" estar) y si
   la ilusión se sostiene.
-- **Inspector:** `s`, el medidor de ilusión (error, θ_max, umbral y curva) y
-  las capas del modo debug. Plegados: los ajustes de cada vista (corrección
-  q, visibilidad, pivote, estrategia, mipmaps, paredes) y el diagnóstico
-  (pivotes, % de paredes y recortados, autoprueba).
+- **Inspector:** Inversión (`s`), Medidor de ilusión (error, θ_max, umbral y
+  curva) y Capas (G0, G1 y sus fugas, planos, rayos de C).
+- **Ayuda → Autoprueba…** (⇧⌘A): los chequeos de arranque y los pivotes de
+  la escena, en una ventana aparte.
 
 ## Estructura
 

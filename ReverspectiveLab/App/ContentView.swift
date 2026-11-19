@@ -6,9 +6,9 @@
 import SwiftUI
 
 struct ContentView: View {
-    /// `@State` hace que el estado viva lo mismo que la ventana, y no se
-    /// cree de nuevo cada vez que SwiftUI recalcula `body`.
-    @State private var estado = EstadoVisor()
+    /// El estado lo crea la `App` (lo comparte con la ventana de la
+    /// autoprueba). `@Bindable` deja sacar bindings de él (`$estado.…`).
+    @Bindable var estado: EstadoVisor
     /// El inspector abierto o cerrado; se recuerda entre sesiones.
     @AppStorage("inspector.visible") private var mostrarInspector = true
 
@@ -52,13 +52,12 @@ struct ContentView: View {
             .help("La escena G0. Cambiarla vuelve a tomar las fotos desde C.")
         }
         ToolbarItem(placement: .principal) {
-            Picker("Vista", selection: $estado.modo) {
+            Picker("Vista", selection: vistaElegida) {
                 Text("Escena").tag(ModoVista.escena)
-                Text("Pieza (foto)").tag(ModoVista.pieza)
-                Text("Pieza (malla)").tag(ModoVista.malla)
+                Text("Pieza").tag(ModoVista.malla)
             }
             .pickerStyle(.segmented)
-            .help("⌘1 escena · ⌘2 pieza con la foto pegada · ⌘3 pieza como malla transformada")
+            .help("⌘1 la escena (G0) · ⌘2 la pieza (G1)")
         }
         ToolbarItemGroup(placement: .primaryAction) {
             Button { estado.irAC() } label: { Label("Ir a C", systemImage: "scope") }
@@ -93,13 +92,20 @@ struct ContentView: View {
                 })
     }
 
-    /// ⌘1, ⌘2 y ⌘3 para las vistas. Los segmentos de un picker no aceptan
+    /// La vista del selector. "Pieza" es la malla; la pieza de la foto
+    /// (`--vista foto`) también se muestra como "Pieza", porque ya no tiene
+    /// segmento propio.
+    private var vistaElegida: Binding<ModoVista> {
+        Binding(get: { estado.modo == .escena ? .escena : .malla },
+                set: { estado.modo = $0 })
+    }
+
+    /// ⌘1 y ⌘2 para las vistas. Los segmentos de un picker no aceptan
     /// atajos, así que van en botones invisibles.
     private var atajosDeVista: some View {
         HStack {
             Button("Escena") { estado.modo = .escena }.keyboardShortcut("1")
-            Button("Pieza (foto)") { estado.modo = .pieza }.keyboardShortcut("2")
-            Button("Pieza (malla)") { estado.modo = .malla }.keyboardShortcut("3")
+            Button("Pieza") { estado.modo = .malla }.keyboardShortcut("2")
         }
         .opacity(0)
         .accessibilityHidden(true)
@@ -138,5 +144,5 @@ struct ContentView: View {
 }
 
 #Preview {
-    ContentView()
+    ContentView(estado: EstadoVisor())
 }

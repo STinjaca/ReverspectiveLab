@@ -49,16 +49,10 @@ struct FamiliaParalelas {
 // lp< guias-escena
 
 // lp> capa-debug
-/// Una capa del modo debug. Es una tabla: cada caso trae su nombre y su
-/// color, y una capa nueva es un caso más (ver `segmentos(de:)`).
-enum CapaDebug: String, CaseIterable, Hashable {
-    case fantasmaG0 = "Fantasma de G0"
-    case aristasG1 = "Aristas de G1"
-    case fugas = "Puntos de fuga físicos"
-    case pivote = "Plano pivote (fijo)"
-    case planosInfinito = "Planos del infinito y de fuga"
-    case lineasDeVision = "Líneas de visión desde C"
-    case correspondencias = "Correspondencias p₀ → p₁"
+/// Un trazo del modo debug: una sola cosa que se dibuja, con su color. Las
+/// capas que ve el usuario (`CapaDebug`) agrupan trazos.
+enum TrazoDebug: CaseIterable {
+    case fantasmaG0, aristasG1, fugas, pivote, planosInfinito, lineasDeVision, correspondencias
 
     /// RGBA. Los mismos tonos que el laboratorio web, para que se lean igual.
     var color: SIMD4<Float> {
@@ -72,9 +66,32 @@ enum CapaDebug: String, CaseIterable, Hashable {
         case .correspondencias: [0.90, 0.92, 0.95, 0.7]
         }
     }
+}
+
+/// Una capa del modo debug, como la ve el usuario. Es una tabla: cada caso
+/// trae su nombre, sus trazos y el color de su muestra en el panel. En v0.4
+/// había una capa por trazo (siete); en v0.5 se agruparon en cuatro, que es
+/// lo que se usa de verdad (R24).
+enum CapaDebug: String, CaseIterable, Hashable {
+    case g0 = "G0 (la escena)"
+    case g1 = "G1 y sus fugas"
+    case planos = "Planos: pivote e infinito"
+    case rayos = "Rayos de C"
+
+    var trazos: [TrazoDebug] {
+        switch self {
+        case .g0:     [.fantasmaG0]
+        case .g1:     [.aristasG1, .fugas]
+        case .planos: [.pivote, .planosInfinito]
+        case .rayos:  [.lineasDeVision, .correspondencias]
+        }
+    }
+
+    /// El color de la muestra del panel: el de su primer trazo.
+    var color: SIMD4<Float> { trazos[0].color }
 
     /// Las capas encendidas al arrancar: lo que más enseña sin saturar.
-    static let porDefecto: Set<CapaDebug> = [.fantasmaG0, .aristasG1, .fugas]
+    static let porDefecto: Set<CapaDebug> = [.g0, .g1]
 }
 // lp< capa-debug
 
@@ -122,13 +139,18 @@ struct Guias {
         CapaDebug.allCases.filter(capas.contains).flatMap(segmentos(de:))
     }
 
-    // lp> segmentos-de-capa
-    /// Los segmentos de una capa. Un caso por capa.
+    /// Los segmentos de una capa: los de todos sus trazos.
     func segmentos(de capa: CapaDebug) -> [SegmentoGuia] {
-        let color = capa.color
+        capa.trazos.flatMap(segmentos(de:))
+    }
+
+    // lp> segmentos-de-capa
+    /// Los segmentos de un trazo. Un caso por trazo.
+    func segmentos(de trazo: TrazoDebug) -> [SegmentoGuia] {
+        let color = trazo.color
         func seg(_ a: SIMD3<Float>, _ b: SIMD3<Float>) -> SegmentoGuia { SegmentoGuia(a: a, b: b, color: color) }
 
-        switch capa {
+        switch trazo {
         case .fantasmaG0:
             return guias.aristas.map { seg($0.0, $0.1) }
 
