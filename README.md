@@ -87,7 +87,8 @@ open path/to/ReverspectiveLab.app --args --escena prueba
 
 Otros argumentos, útiles para capturas repetibles: `--vista pieza`,
 `--orbita 10` (grados alrededor de P), `--s 0.5` (de −1 a 1), `--debug todo`
-(todas las capas) y `--fotos` (las fotos de C en el visor).
+(todas las capas), `--fotos` (las fotos de C en el visor) y
+`--seguir-cabeza` (arranca siguiendo la cabeza con la webcam).
 
 Lo que salió del panel en v0.5 sigue disponible como argumento, para
 comparar: `--vista foto` (la pieza de v0.3, con la foto pegada sobre la
@@ -97,7 +98,8 @@ rejilla), `--espacio Distancia` (el espacio de v0.2), `--sin-correccion-q`,
 ## Requisitos
 
 - macOS 27 con chip Apple, Xcode 27.
-- Sin dependencias externas: Swift, SwiftUI, Metal, MetalKit, ModelIO y simd.
+- Sin dependencias externas: Swift, SwiftUI, Metal, MetalKit, ModelIO, simd,
+  AVFoundation y Vision (la webcam, R28).
 
 ## Compilar y probar
 
@@ -126,7 +128,14 @@ docs/literate/compilar.sh
 - **Desplazar:** Shift + dos dedos, o Shift + botón central y arrastrar.
 - **Zoom:** pellizco en el trackpad, o rueda del mouse.
 - **Barra de herramientas:** la escena; la vista (⌘1 Escena, ⌘2 Pieza);
-  Ir a C (⌘0); reiniciar la órbita; Fotos de C (⇧⌘F) e inspector (⌥⌘I).
+  Ir a C (⌘0); reiniciar la órbita; Fotos de C (⇧⌘F); Seguir cabeza (⇧⌘C)
+  y Centrar (⌥⌘C); inspector (⌥⌘I).
+- **Seguir cabeza (webcam):** el visor orbita con tu cabeza (θ del visor =
+  θ de la cabeza). La primera vez macOS pide permiso para la cámara. Al
+  encontrar la cara se centra solo; **Centrar** vuelve a tomar tu posición
+  como θ = 0. Mientras sigue, la cabeza manda en la órbita (el zoom del
+  trackpad sigue funcionando). Sin permiso o sin cámara, el indicador lo
+  dice y la app sigue con el trackpad.
 - **Sobre el visor:** θ (dónde está el visor), θ′ (dónde "cree" estar) y si
   la ilusión se sostiene.
 - **Inspector:** Inversión (`s`), Medidor de ilusión (error, θ_max, umbral y

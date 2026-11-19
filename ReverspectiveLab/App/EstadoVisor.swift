@@ -66,6 +66,50 @@ final class EstadoVisor {
     /// alrededor de P (ver `preparar`).
     var camaraVisor = Camara(posicion: [0, 0, 5], objetivo: [0, 0, 0])
 
+    // lp> seguir-cabeza-estado
+    // MARK: Seguir la cabeza (R28)
+
+    /// Orbitar el visor con la cabeza (webcam). Encenderlo pide el permiso
+    /// de la cámara la primera vez. Si no hay cámara o no hay permiso, vuelve
+    /// solo a `false` y `estadoCamara` dice por qué. La ventana del
+    /// experimento (R27) lo lee para anotar `fuente = cabeza`.
+    var seguirCabeza = false {
+        didSet {
+            guard seguirCabeza != oldValue else { return }
+            if seguirCabeza { seguidor.empezar() } else { seguidor.detener() }
+        }
+    }
+    /// La webcam y la detección de la cara. Es `@Observable`: quien lee
+    /// `estadoCamara` se entera de sus cambios.
+    @ObservationIgnored let seguidor = SeguidorCabeza()
+    /// En qué está la cámara, para la barra y el indicador.
+    var estadoCamara: EstadoCamara { seguidor.estado }
+
+    /// Pone el visor en la órbita alrededor de P con esos ángulos (grados),
+    /// sin cambiar el radio (el zoom). θ y φ se miden desde C, igual que el
+    /// θ del indicador: con θ = φ = 0 el visor está en la línea de C.
+    ///
+    /// Reutiliza `MedidorIlusion.visorOrbitado` (la misma órbita que mide el
+    /// medidor) y después lo lleva al radio actual. Mirar a P deshace un
+    /// desplazamiento con el trackpad: con la cabeza, el centro es P.
+    func orbitarA(theta: Float, phi: Float) {
+        guard let c = camaraC else { return }
+        let radio = simd_distance(camaraVisor.posicion, puntoP)
+        let orbitado = MedidorIlusion.visorOrbitado(camaraC: c, p: puntoP, theta: theta, phi: phi)
+        camaraVisor.objetivo = puntoP
+        camaraVisor.posicion = puntoP + simd_normalize(orbitado.posicion - puntoP) * radio
+    }
+
+    /// Conecta el seguidor con el visor: cada pose nueva lo orbita (ganancia
+    /// 1, θ del visor = θ de la cabeza), y un fallo apaga el interruptor.
+    private func conectarSeguidor() {
+        seguidor.alMoverse = { [weak self] angulos in
+            self?.orbitarA(theta: Float(angulos.x), phi: Float(angulos.y))
+        }
+        seguidor.alFallar = { [weak self] in self?.seguirCabeza = false }
+    }
+    // lp< seguir-cabeza-estado
+
     // MARK: Lo que escribe el Renderer
 
     /// La cámara de las fotos. `nil` hasta que el Renderer llama a `preparar`.
@@ -98,6 +142,7 @@ final class EstadoVisor {
     init(argumentos: [String] = ProcessInfo.processInfo.arguments) {
         self.escena = CatalogoEscenas.desdeArgumentos(argumentos)
         self.argumentos = argumentos
+        conectarSeguidor()
     }
 
     /// Los argumentos de lanzamiento, que se aplican una sola vez (con la
@@ -141,7 +186,8 @@ final class EstadoVisor {
     /// - `--orbita 10`: arranca orbitado 10° alrededor de P, en horizontal
     ///   (θ = 10°);
     /// - `--espacio 1/z`: arranca invirtiendo en 1/z (el texto de
-    ///   `EspacioInversion`).
+    ///   `EspacioInversion`);
+    /// - `--seguir-cabeza`: arranca siguiendo la cabeza con la webcam (R28).
     /// Se llama después de `preparar`, que deja el visor en C.
     private func aplicarArgumentos(_ argumentos: [String]) {
         func valor(_ nombre: String) -> String? {
@@ -173,6 +219,7 @@ final class EstadoVisor {
         if let grados = valor("--orbita").flatMap(Float.init) {
             camaraVisor.orbitar(yaw: grados * .pi / 180, pitch: 0)
         }
+        if argumentos.contains("--seguir-cabeza") { seguirCabeza = true }
     }
 
     /// θ actual en grados, o `nil` antes de `preparar`. Se calcula al leerlo,

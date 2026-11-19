@@ -1076,6 +1076,97 @@ homografías; la por objeto y la híbrida tienen una por objeto.
 
 ---
 
+## R28 — Seguir la cabeza (v0.5)
+
+**Qué.** Con **Seguir cabeza** (⇧⌘C) la webcam encuentra la cara y el visor
+orbita alrededor de P con la cabeza: θ del visor = θ de la cabeza, y lo
+mismo con φ (ganancia 1). Es la forma natural de ver una reverspectiva:
+moverse frente a ella, no arrastrar con dos dedos. Y es la fuente
+`cabeza` del registro del experimento (R27 lee `EstadoVisor.seguirCabeza`).
+
+**Cómo**
+
+- `Core/PoseCabeza.swift` (probado): del rectángulo de Vision (normalizado,
+  origen abajo a la izquierda) a la posición de la cabeza con un modelo
+  pinhole, y de ahí a θ y φ.
+  - Focal en anchos de imagen: `f = 0.5 / tan(apertura/2)`. Con la
+    apertura horizontal supuesta de **65°**, f = 0.785.
+  - Distancia: `z = 0.14 m · f / ancho` (cara media de **14 cm**). Una cara
+    que ocupa el 20 % del ancho está a 0.55 m.
+  - Desplazamiento: `x = u·z/f` con u la distancia del centro de la cara al
+    centro de la imagen, en anchos (la coordenada vertical se divide por el
+    aspecto, porque Vision la normaliza al alto).
+  - θ = atan2(x, z) y φ = elevación sobre el plano horizontal: la misma
+    convención que `Camara.orbitar`. Los ángulos no dependen del ancho de
+    cara supuesto (z se cancela); la apertura sí: si es otra, la ganancia
+    cambia, no el signo.
+  - **Signo.** Ejes de la pantalla con x a la derecha **del observador**.
+    La imagen cruda de la webcam no es espejo: tu derecha cae a la
+    izquierda de la imagen, así que x = −x_imagen. Si la conexión entrega
+    la imagen espejada (`isVideoMirrored`), no se invierte. Así, moverte a
+    tu derecha da θ > 0, igual que θ en la app (+X alrededor de P, C en +Z)
+    y el visor se va a la derecha. Hay una prueba que compara los dos signos.
+- `Core/FiltroUnEuro.swift` (Casiez et al., 2012), uno por eje, con
+  corte mínimo 0.8 Hz, β = 0.1 (para grados) y corte de la derivada 1 Hz.
+  Quieto suaviza mucho; rápido casi no: en una rampa de 10°/s queda menos de
+  1.5° detrás, menos de 0.6 veces lo que queda un pasa-bajos fijo.
+- `Input/SeguidorCabeza.swift`: `CapturaCaras` corre en su propia cola
+  (`nonisolated`, fuera del MainActor): sesión de AVFoundation a 640×480,
+  `VNDetectFaceRectanglesRequest` a lo más 30 veces por segundo, la cara
+  más grande. `SeguidorCabeza` (MainActor, `@Observable`) filtra, calibra y
+  mueve el visor con `EstadoVisor.orbitarA(theta:phi:)`, que reutiliza la
+  órbita del medidor (`MedidorIlusion.visorOrbitado`) y conserva el radio.
+- Permiso: `NSCameraUsageDescription` (en el Info.plist generado) y el
+  entitlement `com.apple.security.device.camera` del sandbox, en Debug y
+  Release. Sin decidir, se pide con `AVCaptureDevice.requestAccess`;
+  negado o restringido, el botón vuelve a apagado y el indicador dice cómo
+  activarlo (Ajustes del Sistema → Privacidad y seguridad → Cámara).
+- Interfaz: `EstadoCamara` es la tabla de estados (apagada, pidiendo
+  permiso, sin permiso, sin cámara, buscando cara, siguiendo) con su texto,
+  símbolo y color. El indicador del visor muestra una píldora de ancho fijo
+  en una segunda fila, solo con el seguidor encendido o con un problema:
+  debajo, así no mueve la fila de θ. El inspector no cambia.
+
+**Calibrar.** Al encontrar la cara por primera vez después de encender, el
+seguidor se centra solo (θ = φ = 0 donde estás) y el visor salta a la línea
+de C. **Centrar** (⌥⌘C) vuelve a tomar tu posición como cero. Esto absorbe
+la webcam arriba de la pantalla (un sesgo de varios grados en φ) y no estar
+sentado justo enfrente.
+
+**La cabeza contra el trackpad.** Mientras hay una cara, cada cuadro pone el
+visor donde dice la cabeza: un giro con dos dedos se pisa al cuadro
+siguiente, y un desplazamiento se deshace (el visor vuelve a mirar a P). El
+zoom sí funciona: se conserva el radio. Sin cara, el visor se queda donde
+está y el trackpad vuelve a mandar. Se eligió así para no tocar el Renderer
+(los gestos viven ahí) y porque dos fuentes de órbita a la vez falsearían θ
+en el registro.
+
+**Limitaciones**
+
+- La profundidad con una sola webcam es aproximada: depende del ancho de
+  cara supuesto (14 cm; una cara de 12 o 16 cm da ±14 % de distancia). θ y
+  φ no dependen de eso, pero sí de la apertura supuesta (65°: macOS no la
+  expone, `videoFieldOfView` solo existe en iOS).
+- Ganancia 1 sobre ángulos: el visor orbita alrededor de P lo mismo que la
+  cabeza alrededor del centro de la pantalla, aunque el radio de la órbita
+  (unidades de la escena) no sea la distancia real a la pantalla.
+- **El casco (VR) queda como trabajo futuro.** Ojo con la visión estéreo:
+  con dos ojos, la disparidad dice la profundidad real de la pieza y tiende
+  a romper la ilusión de cerca; con un ojo, solo quedan las pistas de la
+  perspectiva. Vale la pena comparar en el experimento (columna `ojos` de
+  R27: uno contra dos).
+
+**Verificado:** `swift test` (78: 12 nuevas), Debug y Release sin
+advertencias, el entitlement y el texto del permiso en la app compilada, y
+el arranque con la autoprueba en ✓ y el botón en la barra.
+
+**Pendiente: probar en vivo con la cámara** (Santiago): aceptar el permiso,
+mover la cabeza a tu derecha y ver que el visor orbita a la derecha (θ > 0
+en el indicador), Centrar, tapar la cámara (buscando cara) y negar el
+permiso (Ajustes del Sistema) para ver el aviso.
+
+---
+
 ## Desviaciones
 
 - **R4.5 compara solo el interior de la imagen.** Contando todos los píxeles
@@ -1193,6 +1284,18 @@ homografías; la por objeto y la híbrida tienen una por objeto.
   prueba de un píxel en el centro de cada píxel de la foto, así que desde C
   no cambia nada, y entre centros da una rampa de un píxel. Detalle en la
   entrada de R25.
+
+- **R28: el seguidor se centra solo al encontrar la cara.** R28.3 pide que
+  Centrar tome la posición actual como θ = 0; además, la primera cara de
+  cada encendido se toma como cero. Sin eso, el visor saltaba al sesgo de
+  la webcam (arriba de la pantalla) apenas se encendía. Centrar sigue
+  disponible para recalibrar.
+- **R28: la apertura de la webcam es un supuesto (65°).** macOS no la da
+  (`AVCaptureDevice.Format.videoFieldOfView` no existe en macOS). Si es
+  otra, θ queda escalado (ganancia distinta de 1), no con otro signo.
+- **R28: la cabeza pisa la órbita del trackpad** mientras hay cara (el zoom
+  sigue). Ignorar los gestos de órbita pedía tocar el Renderer, que estaba
+  fuera de esta rama.
 
 ## Cómo correr la demo
 

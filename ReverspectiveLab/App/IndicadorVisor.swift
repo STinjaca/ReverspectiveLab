@@ -14,6 +14,7 @@ struct IndicadorVisor: View {
     var body: some View {
         let esPieza = estado.modo != .escena
         let medicion = esPieza ? estado.medicion : nil
+        VStack(alignment: .leading, spacing: 6) {
         HStack(spacing: 14) {
             dato("θ", estado.thetaConSigno)
             dato("θ′", medicion?.thetaAparente)
@@ -26,11 +27,35 @@ struct IndicadorVisor: View {
                 Text("foto pegada (v0.3)").font(.caption).foregroundStyle(.secondary)
             }
         }
+        filaCamara
+        }
         .padding(.horizontal, 12)
         .padding(.vertical, 7)
         .background(.regularMaterial, in: .rect(cornerRadius: 10))
         .allowsHitTesting(false)
     }
+
+    // lp> fila-camara
+    /// La cámara (R28), debajo de θ y la píldora: aparece solo con el
+    /// seguidor encendido o con un problema que avisar, y como va abajo no
+    /// mueve nada de la fila de arriba. Con un problema, o buscando la cara,
+    /// dice qué hacer.
+    @ViewBuilder private var filaCamara: some View {
+        let camara = estado.estadoCamara
+        if estado.seguirCabeza || camara.esProblema {
+            VStack(alignment: .leading, spacing: 4) {
+                PildoraCamara(estado: camara)
+                if let ayuda = camara.ayuda {
+                    Text(ayuda)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(width: 300, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+    // lp< fila-camara
 
     /// Un símbolo y su valor en grados, con ancho fijo para que la píldora
     /// de la derecha no se mueva mientras cambia el número.

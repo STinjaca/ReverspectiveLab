@@ -143,3 +143,37 @@ struct PildoraIlusion: View {
         .background(estado.color.opacity(0.15), in: .capsule)
     }
 }
+
+// lp> pildora-camara
+extension EstadoCamara {
+    /// El color de la píldora: verde siguiendo, rojo con un problema.
+    var color: Color {
+        switch self {
+        case .siguiendo:                 .green
+        case .sinPermiso, .sinCamara:    .red
+        case .buscandoCara:              .orange
+        case .apagada, .pidiendoPermiso: .secondary
+        }
+    }
+}
+
+/// Una píldora con el estado de la cámara (R28), del mismo estilo que la de
+/// la ilusión. Ancho fijo: pasar de "buscando cara" a "siguiendo" no cambia
+/// el tamaño de nada.
+struct PildoraCamara: View {
+    let estado: EstadoCamara
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "camera.fill").imageScale(.small)
+            Text(estado.texto)
+        }
+        .foregroundStyle(estado.color)
+        .font(.caption.weight(.medium))
+        .frame(width: 128, alignment: .leading)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(estado.color.opacity(0.15), in: .capsule)
+    }
+}
+// lp< pildora-camara
