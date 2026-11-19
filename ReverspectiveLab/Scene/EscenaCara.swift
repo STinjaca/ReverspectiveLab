@@ -11,7 +11,7 @@
 //  nariz). Pared de 5 × 5 m en z = −5: a esa distancia la foto cubre
 //  ±2.07 m, así que no hay cielo.
 //
-//  Valor esperado en el centro: la rejilla tiene un vértice justo en
+//  Valor esperado en el centro: la rejilla polar tiene un vértice justo en
 //  (x, y) = (0, 0), sobre el eje de C, así que la distancia es
 //  4.2 − alto(0, 0) (ver `distanciaCentro`).
 
@@ -56,8 +56,14 @@ enum EscenaCara {
     /// closure a `Construir.relieve`, que no lo está. Es matemática pura,
     /// sin estado: se puede llamar desde cualquier hilo.
     nonisolated static func punto(a: Float, b: Float) -> SIMD3<Float> {
-        let x = 2 * a - 1, y = 2 * b - 1
-        return [semiancho * x, semialto * y, baseZ + alto(x: x, y: y)]
+        punto(x: 2 * a - 1, y: 2 * b - 1)
+    }
+
+    /// El punto de la cara para (x, y) de −1 a 1 (el disco unidad es el
+    /// óvalo): lo que recibe `Construir.relievePolar`. `nonisolated` por lo
+    /// mismo que `punto(a:b:)`.
+    nonisolated static func punto(x: Float, y: Float) -> SIMD3<Float> {
+        [semiancho * x, semialto * y, baseZ + alto(x: x, y: y)]
     }
 
     static var distanciaCentro: Float { -baseZ - alto(x: 0, y: 0) }
@@ -68,10 +74,11 @@ enum EscenaCara {
 
     static func crear(device: MTLDevice) throws -> Escena {
         let texturas = TexturasProcedurales(device: device)
-        // 64 × 80 celdas, pares: hay un vértice en a = b = 0.5.
-        let malla = try Construir.relieve(nu: 64, nv: 80, device: device, punto: punto) { a, b in
-            let x = 2 * a - 1, y = 2 * b - 1
-            return x * x + y * y < 1
+        // Polar (R25.2): el borde es el óvalo, no una escalera de celdas.
+        // 64 anillos de ~1 cm (en x) y 256 sectores: en el borde, lados de
+        // ~1.8 cm, unos 6 píxeles de la foto. El centro es un vértice.
+        let malla = try Construir.relievePolar(anillos: 64, sectores: 256, device: device) { x, y in
+            punto(x: x, y: y)
         }
         let cara = Superficie(malla: malla, modelo: matrix_identity_float4x4,
                               material: Material(textura: texturas.textura(.piel)))

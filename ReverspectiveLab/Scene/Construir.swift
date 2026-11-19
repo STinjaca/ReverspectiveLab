@@ -1,6 +1,7 @@
 //  Construir.swift — ReverspectiveLab
 //  Ayudas para armar escenas: planos, cajas y esferas de ModelIO en el
-//  formato común, giros, y una malla de relieve propia (para la cara).
+//  formato común, giros, y mallas de relieve propias (para la cara): sobre
+//  una rejilla cuadrada (`relieve`) o polar (`relievePolar`, R25).
 //  Las usan las escenas de v0.4; las de v0.3 tienen sus propias versiones
 //  y se dejaron como estaban.
 
@@ -83,6 +84,89 @@ enum Construir {
             }
         }
 
+        return try mallaPropia(vertices: vertices, indices: indices, device: device)
+    }
+    // lp< malla-relieve
+
+    // lp> malla-relieve-polar
+    /// Un relieve sobre el disco unidad, armado en coordenadas polares
+    /// (R25.2): `anillos` anillos de radio r = k/anillos y `sectores`
+    /// ángulos θ = 2π·s/sectores. Cada vértice va en `punto(x, y)` con
+    /// (x, y) = r·(cos θ, sin θ).
+    ///
+    /// **Por qué polar.** `relieve` arma una rejilla cuadrada y quita las
+    /// celdas que caen fuera del óvalo: el contorno queda hecho de bordes de
+    /// celdas, una escalera. Aquí el último anillo está justo en r = 1, así
+    /// que el contorno es el óvalo mismo (un polígono de `sectores` lados).
+    ///
+    /// **El centro.** En r = 0 todos los ángulos dan el mismo punto. Si se
+    /// repitiera un vértice por ángulo, los triángulos del primer anillo
+    /// tendrían dos vértices iguales (área 0) y la normal promediada en la
+    /// punta saldría NaN. Por eso hay **un solo** vértice en el centro y el
+    /// primer anillo se cierra con un abanico de triángulos alrededor de él.
+    /// Ese vértice queda exactamente en (0, 0): en la cara, sobre el eje de
+    /// C (lo usa la autoprueba de distancia del centro).
+    ///
+    /// - **Normal** por diferencias finitas en x e y, `∂P/∂x × ∂P/∂y`, hacia
+    ///   +Z. No en r y θ: en el centro ∂P/∂θ = 0 y el producto daría 0.
+    /// - **UV** = ((x + 1)/2, (1 − y)/2): la misma de `relieve` con
+    ///   a = (x + 1)/2 y b = (y + 1)/2 (fila 0 de la textura arriba). La
+    ///   textura no depende del ángulo, así que no hace falta una costura en
+    ///   θ = 2π: el último sector se cierra con el primero.
+    /// - **Sentido** de los triángulos: antihorario visto desde +Z, como en
+    ///   `relieve`.
+    static func relievePolar(anillos: Int, sectores: Int, device: MTLDevice,
+                             punto: (Float, Float) -> SIMD3<Float>) throws -> MTKMesh {
+        let e: Float = 1e-3
+        func vertice(_ x: Float, _ y: Float) -> VerticeEscena {
+            let p = punto(x, y)
+            var n = simd_normalize(simd_cross(punto(x + e, y) - punto(x - e, y),
+                                              punto(x, y + e) - punto(x, y - e)))
+            if n.z < 0 { n = -n }
+            return VerticeEscena(posicion: (p.x, p.y, p.z), normal: (n.x, n.y, n.z),
+                                 uv: ((x + 1) / 2, (1 - y) / 2))
+        }
+
+        // Vértice 0: el centro. Después, anillo por anillo, de adentro afuera.
+        var vertices: [VerticeEscena] = [vertice(0, 0)]
+        vertices.reserveCapacity(1 + anillos * sectores)
+        for k in 1...anillos {
+            let r = Float(k) / Float(anillos)
+            for s in 0..<sectores {
+                let theta = 2 * Float.pi * Float(s) / Float(sectores)
+                vertices.append(vertice(r * cos(theta), r * sin(theta)))
+            }
+        }
+        /// Índice del vértice del anillo k (1…anillos) y el sector s; el
+        /// sector `sectores` es el 0 otra vez (el anillo se cierra).
+        func indice(_ k: Int, _ s: Int) -> UInt32 {
+            UInt32(1 + (k - 1) * sectores + s % sectores)
+        }
+
+        var indices: [UInt32] = []
+        indices.reserveCapacity(3 * sectores * (2 * anillos - 1))
+        for s in 0..<sectores {
+            indices += [0, indice(1, s), indice(1, s + 1)]          // abanico del centro
+        }
+        for k in 1..<anillos {
+            for s in 0..<sectores {
+                // a, b en el anillo k; c, d en el k + 1 (b y c un sector más allá).
+                let a = indice(k, s), b = indice(k, s + 1)
+                let c = indice(k + 1, s + 1), d = indice(k + 1, s)
+                indices += [a, d, c, a, c, b]
+            }
+        }
+        return try mallaPropia(vertices: vertices, indices: indices, device: device)
+    }
+    // lp< malla-relieve-polar
+
+    /// Arma un `MTKMesh` con vértices ya escritos en el formato de
+    /// `VerticeEscena` y una lista de triángulos. Lo comparten `relieve` y
+    /// `relievePolar`: ModelIO necesita los dos buffers y la descripción
+    /// del formato (`VertexLayout.modelIO`) para convertirlo como cualquier
+    /// otra malla.
+    private static func mallaPropia(vertices: [VerticeEscena], indices: [UInt32],
+                                    device: MTLDevice) throws -> MTKMesh {
         let allocator = MTKMeshBufferAllocator(device: device)
         let datosVertices = vertices.withUnsafeBytes { Data($0) }
         let datosIndices = indices.withUnsafeBytes { Data($0) }
@@ -94,5 +178,4 @@ enum Construir {
                           submeshes: [submalla])
         return try VertexLayout.aMetal(mdl, device: device)
     }
-    // lp< malla-relieve
 }
