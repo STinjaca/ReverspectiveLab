@@ -1114,8 +1114,29 @@ homografías; la por objeto y la híbrida tienen una por objeto.
 
 **Verificado:** una ruptura registrada con un disparador temporal (no
 commiteado) en el pasillo, Por objeto, θ = 9°: la fila salió con θ_max
-predicho 7° y error 1.30°. El archivo de esa prueba se borró. `swift test`
-72 en la rama (78 con R28).
+predicho 7° y error 1.30°. El archivo de esa prueba se borró. `swift test`:
+84 con R28 integrado.
+
+**La tabla teórica: θ_max por escena y estrategia** (s = 1, umbral 1°,
+híbrida con s_orden = 0.5; la consola de Debug la imprime al arrancar)
+
+| Escena | Global | Por objeto | Híbrida |
+|---|---|---|---|
+| pasillo | ±7° | ±7° | ±7° |
+| prueba | ±9° | ±5° | ±9° |
+| cubo | ±9° | ±10° | ±10° |
+| calle | ±8° | ±4° | −9° / +8° |
+| esfera | ±9° | ±10° | ±12° |
+| cara | ±11° | > 30° (ver abajo) | ±14° |
+
+El pasillo es un solo objeto: las tres estrategias son la misma. En la
+prueba y la calle, Por objeto rompe antes: cada objeto se separa de sus
+vecinos (las paredes de R6). **Cuidado con la cara en Por objeto:** θ_max
+> 30° no es una ilusión más fuerte. En θ = 10° da θ' = +10.1°: la escena **no
+te sigue**. La pared es plana y gira sobre su propio pivote, así que casi no
+se mueve, y como ocupa la mayoría de las muestras el medidor ve una escena
+rígida normal. Para el análisis, θ_max tiene que leerse junto con el signo
+de θ'/θ: solo cuenta como ilusión cuando θ'/θ < 0.
 
 ---
 
