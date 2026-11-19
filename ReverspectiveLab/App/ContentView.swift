@@ -72,6 +72,23 @@ struct ContentView: View {
             }
             .keyboardShortcut("f", modifiers: [.command, .shift])
             .help("Mostrar las fotos de C: color, distancia e ID (⇧⌘F)")
+            // lp> barra-cabeza
+            // Seguir la cabeza con la webcam (R28). El símbolo cambia si no
+            // hay cámara o permiso: el botón "lo dice" y la app sigue con el
+            // trackpad. Centrar está siempre, desactivado si no hay cara.
+            Toggle(isOn: $estado.seguirCabeza) {
+                Label("Seguir cabeza", systemImage: estado.estadoCamara.simbolo)
+            }
+            .keyboardShortcut("c", modifiers: [.command, .shift])
+            .help(estado.estadoCamara.ayuda
+                  ?? "Orbitar el visor con la cabeza, con la webcam (⇧⌘C)")
+            Button { estado.seguidor.centrar() } label: {
+                Label("Centrar", systemImage: "dot.viewfinder")
+            }
+            .keyboardShortcut("c", modifiers: [.command, .option])
+            .disabled(estado.estadoCamara != .siguiendo)
+            .help("Tomar la posición de tu cabeza como θ = 0 (⌥⌘C)")
+            // lp< barra-cabeza
             Button { mostrarInspector.toggle() } label: { Label("Inspector", systemImage: "sidebar.right") }
                 .keyboardShortcut("i", modifiers: [.command, .option])
                 .help("Mostrar u ocultar el inspector (⌥⌘I)")
