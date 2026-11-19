@@ -921,6 +921,45 @@ el visor de vuelta en C).
 
 ---
 
+## R24 — Recortar la interfaz (v0.5)
+
+La interfaz de v0.4 tenía un control por cada hito. Quedó en lo que se usa:
+
+- **Vista: Escena / Pieza** (⌘1, ⌘2). La pieza es la malla.
+- **Inspector en tres secciones:** Inversión (`s`), Medidor y Capas.
+- **Capas: de 7 a 4.** `TrazoDebug` (núcleo) son las siete cosas que se
+  dibujan, cada una con su color; `CapaDebug` es la tabla de lo que ve el
+  usuario, y cada capa es una lista de trazos: G0 · G1 y sus fugas · Planos
+  (pivote, infinito y fuga) · Rayos de C (líneas de visión y
+  correspondencias). Prueba nueva: entre las cuatro capas están todos los
+  trazos (60 pruebas).
+- **Autoprueba y pivotes** en "Ayuda → Autoprueba…" (⇧⌘A), una ventana
+  aparte. El estado pasó de `ContentView` a la `App` para que lo compartan
+  las dos ventanas.
+- **La curva del medidor:** barrido de 1° en 1° (el panel y la consola dicen
+  ±7° en el pasillo), el "30" del eje visible (`AxisMarks(preset: .aligned)`)
+  y sin el aviso de Charts: venía de las etiquetas por defecto de los ejes;
+  con `AxisValueLabel(anchor: .top/.leading)` declarados a mano y las
+  unidades en un rótulo encima, ya no sale (R21.3 resuelto).
+
+**Lo que salió del panel y cómo volver a verlo**
+
+| Qué | Hito | Cómo verlo ahora |
+|---|---|---|
+| Pieza (foto): la foto de C pegada sobre una rejilla, T0 → T1 | R4–R14 | `--vista foto` (el indicador dice "foto pegada (v0.3)") |
+| Espacio de inversión (Distancia / 1/z) | R14 | `--espacio Distancia` |
+| Estrategia y s_orden de la foto, paredes (resaltar, τ, traseras) | R6–R9 | con `--vista foto`; los controles ya no están (vuelve la estrategia con R26) |
+| Corrección q | R17 | `--sin-correccion-q` |
+| Solo lo que ve C | R17 | `--sin-visibilidad` |
+| Mipmaps en la foto | R19 | `--sin-mipmaps` |
+| Giro e inclinación del plano pivote | R17 | fuera hasta v0.6 (otras funciones G0 → G1) |
+| Diagnóstico (pivotes, % paredes, recortados) | R5 | Ayuda → Autoprueba… (pivotes); los % eran de la pieza de la foto |
+
+El código de la pieza de la foto se conserva: lo usan las autopruebas (la
+pieza desde C en los dos espacios) y es la base de la comparación de v0.3.
+
+---
+
 ## Desviaciones
 
 - **R4.5 compara solo el interior de la imagen.** Contando todos los píxeles
@@ -1014,7 +1053,7 @@ el visor de vuelta en C).
   exige D/2 y muestra la razón; la escena de prueba de v0.2 queda en 0.58 y
   la esfera en 0.60.
 
-- **R21.3: aviso de Swift Charts en la consola, sin arreglar.** Al mostrar
+- **R21.3: aviso de Swift Charts en la consola** (resuelto en R24). Al mostrar
   la curva del medidor, la consola imprime una vez: `Charts: Custom
   UnitPoint values are not supported in AxisValueLabel's anchor property.
   Please use leading, topLeading, center, etc.` El código no pone ningún
