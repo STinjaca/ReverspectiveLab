@@ -921,6 +921,85 @@ el visor de vuelta en C).
 
 ---
 
+## R25 — Bordes limpios (v0.5)
+
+Pedido: al orbitar la malla, los bordes donde un objeto tapa a otro salían
+en escalera, y el contorno de la cara también.
+
+**Diagnóstico**
+
+- `fs_malla` decidía la visibilidad con **un** píxel de la foto de
+  distancia: sí o no. Cada píxel de la foto es un escalón, y orbitando la
+  malla esos escalones se ven grandes (un píxel de la foto cubre 2 o 3 del
+  visor).
+- La cara salía de una rejilla cuadrada de 64 × 80 celdas, quitando las
+  celdas con el centro fuera del óvalo: el contorno era el borde de las
+  celdas.
+
+**Qué se hizo**
+
+- **Visibilidad suave (R25.1).** `fraccionVisible` (Shaders.metal) compara
+  la distancia del punto con 2×2 píxeles vecinos de la foto y promedia las
+  **respuestas** (1 = C lo ve, 0 = no; un píxel de fondo cuenta como 0) con
+  pesos bilineales: un PCF como el de las sombras. La fracción sale en el
+  alfa y el pipeline de la malla tiene `isAlphaToCoverageEnabled`: con el
+  MSAA de 4 muestras del visor, alfa ½ pinta 2 de 4 muestras. No hay mezcla
+  alfa, así que no importa el orden de los objetos y el z-buffer sigue
+  funcionando por muestra. `isAlphaToOneEnabled` deja alfa 1 en lo que se
+  pinta (si no, la ventana se trasluce en los bordes). Con "Solo lo que ve
+  C" apagado no hay prueba y el alfa es 1 (no se probó en la app: en esta
+  rama no hay argumento para apagarlo).
+- **Bilineal 2×2 y no promedio plano 3×3.** Se probaron los dos en el cubo
+  (orbitado 20°). El 3×3 plano dejaba el borde granulado (el
+  alpha-to-coverage convierte cada fracción en un patrón de muestras, y
+  con 3×3 hay muchas fracciones intermedias en una franja ancha) y comía la
+  superficie junto a lo que la tapa: en el centro del píxel vecino a un
+  borde la respuesta es 6/9, nunca 1. El bilineal da exactamente la
+  respuesta de antes en el centro de cada píxel de la foto y una rampa de 0
+  a 1 entre centros: el escalón se vuelve una rampa de un píxel de la foto.
+- **La cara en rejilla polar (R25.2).** `Construir.relievePolar`: 64 anillos
+  × 256 sectores sobre el disco unidad, el último anillo justo en r = 1 (el
+  contorno es un polígono de 256 lados sobre el óvalo, lados de ~1.8 cm, ~6
+  píxeles de la foto). Un solo vértice en el centro, cerrado con un abanico:
+  sin triángulos degenerados ni normales NaN, y con un vértice sobre el eje
+  de C para la autoprueba de la distancia del centro. Normales por
+  diferencias finitas en x e y (en r, θ la derivada en θ se anula en el
+  centro). UV = ((x + 1)/2, (1 − y)/2), la convención de `pintarPiel`.
+  `Construir.relieve` (cuadrada) se queda; las dos comparten `mallaPropia`.
+
+**Medido (N = 1024, Debug con la capa de validación de Metal, sin errores)**
+
+| Escena | Malla desde C antes | después | Autoprueba |
+|---|---|---|---|
+| pasillo | 0.00/255 | 0.00/255 | 9/9 |
+| prueba | 0.34/255 | 0.34/255 | 9/9 |
+| cubo | 1.30/255 | 1.30/255 | 9/9 |
+| calle | 2.05/255 | 2.05/255 | 9/9 |
+| esfera | 0.01/255 | 0.01/255 | 9/9 |
+| cara | 0.00/255 | 0.00/255 | 9/9 |
+
+Desde C no cambia nada, como se esperaba: cada fragmento cae en el centro
+de un píxel de la foto y el peso bilineal es todo de ese píxel. (Con el 3×3
+plano el cubo daba 1.23/255 y la cara 0.02/255.) La distancia del centro de
+la cara pasó de 3.6116 a 3.6107 (esperado 3.6100): el abanico deja la nariz
+un poco más fiel cerca del eje.
+
+**Capturas** (vista malla, `--orbita 20 --s 1`, mismas poses; recorte del
+visor a 900 px): `docs/img/r25-cubo-antes.png` / `r25-cubo-despues.png`,
+`r25-esfera-antes.png` / `r25-esfera-despues.png`, `r25-cara-antes.png` /
+`r25-cara-despues.png`. Y dos acercamientos ×2 del borde, donde la escalera
+se ve mejor: `r25-cubo-detalle-{antes,despues}.png` (el piso contra la cara
+oscura del cubo) y `r25-esfera-detalle-{antes,despues}.png` (el borde
+derecho de la esfera contra la pared).
+
+**Lo que queda.** Sigue un parche rayado en el piso junto a la base del
+cubo (en las dos capturas, antes y después). No se investigó; la sospecha
+es piso visto muy de lado, donde la distancia cambia más que el margen de
+2 % de un píxel de la foto al siguiente y la prueba alterna. No es un borde
+de oclusión; no se tocó.
+
+---
+
 ## Desviaciones
 
 - **R4.5 compara solo el interior de la imagen.** Contando todos los píxeles
@@ -1027,6 +1106,17 @@ el visor de vuelta en C).
   del panel sale ±8° en el pasillo y no ±7° como en la consola, porque el
   barrido del panel va de 2° en 2° (`Renderer.swift`, `paso: 2`) y el de la
   consola de 1° en 1°.
+
+### v0.5
+
+- **R25.1: PCF bilineal sobre 2×2 en vez de 3×3.** El requisito pedía
+  comparar con los 3×3 vecinos. Se probaron los dos y se dejó el bilineal
+  2×2: el 3×3 plano dejaba el borde granulado y comía la superficie junto a
+  lo que la tapa (la respuesta en el píxel vecino a un borde nunca llega a
+  1, y con alpha-to-coverage eso es un halo). El bilineal coincide con la
+  prueba de un píxel en el centro de cada píxel de la foto, así que desde C
+  no cambia nada, y entre centros da una rampa de un píxel. Detalle en la
+  entrada de R25.
 
 ## Cómo correr la demo
 
