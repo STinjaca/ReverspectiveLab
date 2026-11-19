@@ -5,7 +5,8 @@
 //  mipmaps y no depende de la resolución de la foto.
 //
 //  Solo usa las fotos para una cosa: la de distancia dice qué ve C, y lo que
-//  C no ve se descarta (ver `fs_malla`).
+//  C no ve se descarta (ver `fs_malla`). Desde R25 la respuesta es una
+//  fracción que va a la cobertura del MSAA: los bordes salen suaves.
 
 import MetalKit
 import simd
@@ -50,8 +51,21 @@ enum PiezaMalla {
     /// está mucho más atrás.
     static let margenVisibilidad: Float = 0.02
 
+    // lp> malla-pipeline
     /// Pipeline de la malla: `vs_malla` + `fs_malla`, con el mismo formato
     /// de vértices de la escena (son las mismas mallas).
+    ///
+    /// **Alpha-to-coverage (R25.1).** `fs_malla` devuelve en el alfa qué
+    /// fracción del punto ve C. Con `isAlphaToCoverageEnabled` la GPU no
+    /// mezcla ese alfa: lo convierte en cuántas de las muestras del MSAA
+    /// (4 en el visor) pinta el fragmento. Así el borde de visibilidad sale
+    /// suavizado como cualquier borde de triángulo, sin ordenar los objetos
+    /// y con el z-buffer por muestra. Con una sola muestra (la autoprueba)
+    /// queda en "se pinta si alfa ≥ ½".
+    ///
+    /// `isAlphaToOneEnabled`: las muestras que sí se pintan guardan alfa 1.
+    /// Si no, el alfa < 1 llegaría a la imagen final y la ventana se
+    /// trasluciría en el borde.
     static func crearPipeline(device: MTLDevice, library: MTLLibrary, formatoColor: MTLPixelFormat,
                               formatoProfundidad: MTLPixelFormat, muestras: Int) -> MTLRenderPipelineState {
         let desc = MTLRenderPipelineDescriptor()
@@ -62,8 +76,11 @@ enum PiezaMalla {
         desc.colorAttachments[0].pixelFormat = formatoColor
         desc.depthAttachmentPixelFormat = formatoProfundidad
         desc.rasterSampleCount = muestras
+        desc.isAlphaToCoverageEnabled = true
+        desc.isAlphaToOneEnabled = true
         return try! device.makeRenderPipelineState(descriptor: desc)
     }
+    // lp< malla-pipeline
 
     // lp> malla-dibujar
     /// Dibuja la escena transformada por `homografia`, vista con
