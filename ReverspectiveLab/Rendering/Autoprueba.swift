@@ -219,7 +219,7 @@ enum Autoprueba {
             let pipeline = PiezaMalla.crearPipeline(device: device, library: library, formatoColor: formato,
                                                     formatoProfundidad: fotos.profundidad.pixelFormat,
                                                     muestras: 1)
-            PiezaMalla.dibujar(encoder: encoder, pipeline: pipeline, escena: escena, homografia: homografia,
+            PiezaMalla.dibujar(encoder: encoder, pipeline: pipeline, escena: escena, homografiaDe: { _ in homografia },
                                vistaProyeccion: camaraC.matrizProyeccion(aspect: 1) * camaraC.matrizVista(),
                                fotos: fotos, opciones: OpcionesMalla())
         }

@@ -269,6 +269,47 @@ final class Renderer: NSObject, MTKViewDelegate {
     }
     // lp< homografia-actual
 
+    // lp> transformacion-actual
+    /// G0 → G1 de la escena con la estrategia del panel (R26): una
+    /// homografía por objeto. Con la global (y sin `s` propios) todas son la
+    /// misma. `estado.sPorObjeto` le da a un objeto su propio `s` de relieve,
+    /// sin cambiar el orden entre objetos (R26.5).
+    private func transformacion(_ clave: ClaveInversion) -> TransformacionEscena {
+        let global = homografia(s: clave.parametros.s)
+        var porID: [UInt16: Homografia] = [:]
+        for objeto in escena.objetos {
+            let sPropio = clave.sPorObjeto[objeto.nombre]
+            if clave.parametros.estrategia == .global && sPropio == nil {
+                porID[objeto.id] = global
+            } else {
+                porID[objeto.id] = Homografia.deObjeto(objeto.id, camara: escena.camaraC,
+                                                       pivotesZ: pivotes.profundidad,
+                                                       sOrden: clave.parametros.sOrden,
+                                                       sRelieve: sPropio ?? clave.parametros.s)
+            }
+        }
+        let c = escena.camaraC
+        return TransformacionEscena(global: global, porID: porID, ids: fotosLeidas.id, lado: fotosLeidas.tamaño,
+                                    vistaProyeccionC: c.matrizProyeccion(aspect: 1) * c.matrizVista())
+    }
+
+    /// Lo que define la inversión actual, para saber si hay que rehacer algo.
+    private var claveInversion: ClaveInversion {
+        ClaveInversion(parametros: estado.parametros, giro: estado.pivoteGiro,
+                       inclinacion: estado.pivoteInclinacion, sPorObjeto: estado.sPorObjeto)
+    }
+
+    /// La transformación vigente; se rehace solo cuando cambia la clave.
+    private var transformacionVigente: (clave: ClaveInversion, t: TransformacionEscena)?
+    private func transformacionActual() -> TransformacionEscena {
+        let clave = claveInversion
+        if let v = transformacionVigente, v.clave == clave { return v.t }
+        let t = transformacion(clave)
+        transformacionVigente = (clave, t)
+        return t
+    }
+    // lp< transformacion-actual
+
     // lp> muestras-ilusion
     /// Un píxel de cada tantos de la foto (una rejilla de 20×20), llevado a
     /// su punto 3D: C + rayo·distancia. Son puntos que C ve, de cualquier
@@ -295,26 +336,25 @@ final class Renderer: NSObject, MTKViewDelegate {
     /// curva nueva si cambió la homografía. Las dos se calculan en
     /// `colaMedidor` y vuelven al hilo principal para escribir en `estado`.
     private func actualizarMedidorSiCambio() {
-        let h = homografia(s: estado.parametros.s)
+        let t = transformacionActual()
         let visor = estado.camaraVisor
         let camaraC = escena.camaraC, p = estado.puntoP, muestras = muestrasIlusion
-        let clave = ClaveMedicion(s: estado.parametros.s, giro: estado.pivoteGiro,
-                                  inclinacion: estado.pivoteInclinacion,
+        let clave = ClaveMedicion(inversion: claveInversion,
                                   posicion: visor.posicion, objetivo: visor.objetivo)
         if clave != claveMedicion {
             claveMedicion = clave
             pedidoMedicion += 1
             let pedido = pedidoMedicion
             colaMedidor.async { [weak self] in
-                let m = MedidorIlusion.medir(homografia: h, muestras: muestras, camaraC: camaraC, p: p, visor: visor)
+                let m = MedidorIlusion.medir(transformar: t.aplicar, muestras: muestras, camaraC: camaraC,
+                                             p: p, visor: visor)
                 DispatchQueue.main.async {
                     guard let self, pedido == self.pedidoMedicion else { return }
                     self.estado.medicion = m
                 }
             }
         }
-        let claveC = ClaveGuias(s: estado.parametros.s, giro: estado.pivoteGiro,
-                                inclinacion: estado.pivoteInclinacion, capas: [])
+        let claveC = ClaveGuias(inversion: claveInversion, capas: [])
         if claveC != claveCurva {
             claveCurva = claveC
             pedidoCurva += 1
@@ -322,8 +362,8 @@ final class Renderer: NSObject, MTKViewDelegate {
             colaMedidor.async { [weak self] in
                 // De 1° en 1°, como la línea de la consola: con pasos de 2° el
                 // panel decía ±8° donde la consola decía ±7° (R24.2).
-                let curva = MedidorIlusion.barrido(homografia: h, muestras: muestras, camaraC: camaraC, p: p,
-                                                   rango: 30, paso: 1)
+                let curva = MedidorIlusion.barrido(transformar: t.aplicar, muestras: muestras, camaraC: camaraC,
+                                                   p: p, rango: 30, paso: 1)
                 DispatchQueue.main.async {
                     guard let self, pedido == self.pedidoCurva else { return }
                     self.estado.curvaIlusion = curva
@@ -338,16 +378,24 @@ final class Renderer: NSObject, MTKViewDelegate {
     /// y el error a 10°. Una vez, al arrancar, en la cola del medidor (en
     /// Debug el barrido tarda varios segundos y no debe trabar la ventana).
     private func imprimirMedidor() {
-        let h = homografia(s: 1)
         let muestras = muestrasIlusion, camaraC = escena.camaraC, p = estado.puntoP
+        // Una línea por estrategia (R27: la tabla teórica por escena y
+        // estrategia), con s = 1 y la híbrida con s_orden = 0.5.
+        let casos: [(String, TransformacionEscena)] = Estrategia.allCases.map { e in
+            let parametros = ParametrosInversion(estrategia: e, s: 1, sOrdenHibrida: 0.5, espacio: .inversoProfundidad)
+            return (e.rawValue, transformacion(ClaveInversion(parametros: parametros, giro: 0, inclinacion: 0,
+                                                              sPorObjeto: [:])))
+        }
         colaMedidor.async {
-            let curva = MedidorIlusion.barrido(homografia: h, muestras: muestras, camaraC: camaraC,
-                                               p: p, rango: 30, paso: 1)
-            let (neg, pos) = MedidorIlusion.thetaMax(curva, umbral: 1)
-            let a10 = curva.min { abs($0.theta - 10) < abs($1.theta - 10) }!
-            func f(_ x: Float?) -> String { x.map { String(format: "%.0f°", $0) } ?? "> 30°" }
-            print(String(format: "Medidor (s = 1, umbral 1°): θ_max = −%@ / +%@; en θ = 10°: θ' = %.1f°, error %.2f° (%.1f px); %d muestras",
-                         f(neg), f(pos), a10.thetaAparente, a10.errorGrados, a10.errorPixeles, muestras.count))
+            for (nombre, t) in casos {
+                let curva = MedidorIlusion.barrido(transformar: t.aplicar, muestras: muestras, camaraC: camaraC,
+                                                   p: p, rango: 30, paso: 1)
+                let (neg, pos) = MedidorIlusion.thetaMax(curva, umbral: 1)
+                let a10 = curva.min { abs($0.theta - 10) < abs($1.theta - 10) }!
+                func f(_ x: Float?) -> String { x.map { String(format: "%.0f°", $0) } ?? "> 30°" }
+                print(String(format: "Medidor [%@] (s = 1, umbral 1°): θ_max = −%@ / +%@; en θ = 10°: θ' = %.1f°, error %.2f° (%.1f px); %d muestras",
+                             nombre, f(neg), f(pos), a10.thetaAparente, a10.errorGrados, a10.errorPixeles, muestras.count))
+            }
         }
     }
     #endif
@@ -357,11 +405,12 @@ final class Renderer: NSObject, MTKViewDelegate {
     /// dependen. Como `actualizarPiezaSiCambio`: se llama en cada frame y
     /// solo trabaja cuando la clave cambia.
     private func actualizarGuiasSiCambio() {
-        let clave = ClaveGuias(s: estado.parametros.s, giro: estado.pivoteGiro,
-                               inclinacion: estado.pivoteInclinacion, capas: estado.capasDebug)
+        let clave = ClaveGuias(inversion: claveInversion, capas: estado.capasDebug)
         guard clave != guiasDibujadas else { return }
         guiasDibujadas = clave
-        let guias = Guias(guias: escena.guias, homografia: homografia(s: clave.s))
+        let t = transformacionActual()
+        var guias = Guias(guias: escena.guias, homografia: t.global)
+        guias.homografiaDe = t.homografia(en:)
         lineas.actualizar(guias.segmentos(capas: clave.capas))
     }
     // lp< actualizar-guias
@@ -474,7 +523,7 @@ final class Renderer: NSObject, MTKViewDelegate {
                           interruptores: interruptores)
         case .malla:
             PiezaMalla.dibujar(encoder: encoder, pipeline: pipelineMalla, escena: escena,
-                               homografia: homografia(s: estado.parametros.s),
+                               homografiaDe: { [t = transformacionActual()] objeto in t.homografia(de: objeto.id) },
                                vistaProyeccion: viewProjection, fotos: fotos,
                                opciones: estado.opcionesMalla)
         case .escena:
@@ -531,19 +580,24 @@ final class Renderer: NSObject, MTKViewDelegate {
     }
 }
 
-/// De qué dependen los segmentos del modo debug. Si no cambia, no se rehacen.
-private struct ClaveGuias: Equatable {
-    let s: Float
+/// Lo que define G0 → G1: la estrategia y sus factores, el pivote y los `s`
+/// propios de algunos objetos.
+private struct ClaveInversion: Equatable {
+    let parametros: ParametrosInversion
     let giro: Float
     let inclinacion: Float
+    let sPorObjeto: [String: Float]
+}
+
+/// De qué dependen los segmentos del modo debug. Si no cambia, no se rehacen.
+private struct ClaveGuias: Equatable {
+    let inversion: ClaveInversion
     let capas: Set<CapaDebug>
 }
 
-/// De qué depende una medición de la ilusión: la homografía y el visor.
+/// De qué depende una medición de la ilusión: la inversión y el visor.
 private struct ClaveMedicion: Equatable {
-    let s: Float
-    let giro: Float
-    let inclinacion: Float
+    let inversion: ClaveInversion
     let posicion: SIMD3<Float>
     let objetivo: SIMD3<Float>
 }
