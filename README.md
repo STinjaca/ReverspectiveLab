@@ -140,6 +140,9 @@ docs/literate/compilar.sh
   la ilusión se sostiene.
 - **Inspector:** Inversión (`s`), Medidor de ilusión (error, θ_max, umbral y
   curva) y Capas (G0, G1 y sus fugas, planos, rayos de C).
+- **Experimento** (⌘E) y **Registrar ruptura** (⌘R): anotan en
+  `respuestas.txt` dónde dijo una persona que se rompió la ilusión, al lado
+  del θ_max que predice el medidor. Protocolo en la bitácora (R27).
 - **Ayuda → Autoprueba…** (⇧⌘A): los chequeos de arranque y los pivotes de
   la escena, en una ventana aparte.
 

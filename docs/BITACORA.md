@@ -1076,6 +1076,49 @@ homografías; la por objeto y la híbrida tienen una por objeto.
 
 ---
 
+## R27 — Experimento: registrar lo que reporta una persona (v0.5)
+
+**Qué se hizo**
+
+- `Core/RegistroExperimento.swift`: el formato de `respuestas.txt` (texto
+  plano, tabuladores, `#` para comentarios, `-` para lo que falta, `inf` si el
+  medidor no predice ruptura en ±30°). Leer reporta las líneas malas con su
+  número sin perder las buenas. 6 pruebas nuevas.
+- `App/Experimento.swift`: el archivo en la carpeta de documentos de la app,
+  la ventana **Experimento** (⌘E: alias, ojos, notas, lo que se registraría,
+  las últimas filas, la ruta, "Abrir en el editor", "Mostrar en Finder",
+  "Completar predicciones de esta escena") y el comando **Registrar ruptura**
+  (⌘R) en el menú Experimento.
+- Cada fila lleva el θ del visor (con signo), la fuente (`cabeza` si R28 está
+  siguiendo, `orbita` si no) y, del medidor con la estrategia y el umbral
+  actuales, el θ_max del mismo lado y el error en ese θ.
+- Arreglo de arranque: la ventana principal se presenta siempre
+  (`.defaultLaunchBehavior(.presented)`) y las auxiliares no se restauran
+  solas. Si la app se cerraba con solo la Autoprueba abierta, al reabrir no
+  aparecía el visor.
+
+**Dónde queda el archivo:**
+`~/Library/Containers/devplaceholder.YC8Z9TK5.ReverspectiveLab/Data/Documents/ReverspectiveLab/respuestas.txt`
+(la ventana muestra la ruta exacta, que depende del identificador de la app).
+
+**Protocolo sugerido (piloto)**
+
+1. Abrir la escena y la estrategia; Pieza (⌘2); Ir a C (⌘0). Si hay webcam,
+   Seguir cabeza (⇧⌘C) y Centrar (⌥⌘C) con la persona frente al centro.
+2. Experimento (⌘E): alias (`obs01`…), ojos (tapar uno o no).
+3. La persona se mueve despacio hacia un lado; cuando dice "se rompió", ⌘R.
+   Volver a C y repetir hacia el otro lado. Tres veces por lado.
+4. Repetir con las otras estrategias y escenas. El archivo se puede editar a
+   mano; las filas a mano llevan `-` en las predicciones y se completan con
+   "Completar predicciones de esta escena".
+
+**Verificado:** una ruptura registrada con un disparador temporal (no
+commiteado) en el pasillo, Por objeto, θ = 9°: la fila salió con θ_max
+predicho 7° y error 1.30°. El archivo de esa prueba se borró. `swift test`
+72 en la rama (78 con R28).
+
+---
+
 ## R28 — Seguir la cabeza (v0.5)
 
 **Qué.** Con **Seguir cabeza** (⇧⌘C) la webcam encuentra la cara y el visor
@@ -1296,6 +1339,12 @@ permiso (Ajustes del Sistema) para ver el aviso.
 - **R28: la cabeza pisa la órbita del trackpad** mientras hay cara (el zoom
   sigue). Ignorar los gestos de órbita pedía tocar el Renderer, que estaba
   fuera de esta rama.
+
+- **R27.2: ⌘R en vez de la barra espaciadora.** La barra espaciadora como
+  atajo de un botón se come los espacios del campo de notas, y solo
+  funcionaría con la ventana Experimento al frente. ⌘R está en el menú
+  Experimento y funciona con cualquier ventana al frente (durante la prueba,
+  al frente está el visor).
 
 ## Cómo correr la demo
 
