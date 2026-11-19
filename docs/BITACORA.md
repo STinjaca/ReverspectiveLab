@@ -960,6 +960,46 @@ pieza desde C en los dos espacios) y es la base de la comparación de v0.3.
 
 ---
 
+## R26 — Una homografía por objeto (v0.5)
+
+**La idea.** En 1/z, la fórmula general de R7 para el objeto b es afín en
+w = 1/z: `w' = A_b − s·w`, con `A_b = W + (W − w_b)·s_orden + w_b·s`. Eso es
+una homografía con `ℓ_b = A_b·adelante` y `m = −s`. Las tres estrategias son
+homografías; la por objeto y la híbrida tienen una por objeto.
+
+**Qué se hizo**
+
+- `Homografia` guarda su última fila (ℓ, m) en vez de calcularla de un
+  plano: `Homografia.deObjeto` arma la de un objeto con `s_orden` y
+  `s_relieve` aparte.
+- `TransformacionEscena` (núcleo): la homografía de cada objeto y de qué
+  objeto es un punto (se proyecta a la foto de ID de C). Es un valor sin
+  Metal: va a la cola del medidor sin carreras.
+- La malla sube la matriz de cada objeto antes de dibujarlo
+  (`dibujarObjetos(…, antesDeCadaObjeto:)`). El medidor y las guías
+  transforman cada punto con la homografía de su objeto (la misma familia de
+  paralelas puede tener una fuga física por objeto).
+- **Estrategia** en la sección Inversión (Global / Por objeto / Híbrida) y
+  `s_orden` (activo solo en la híbrida).
+- R26.5: `--s-objeto piso=-1,pared=0` da a un objeto su propio `s` de relieve
+  sin cambiar el orden entre objetos (el experimento de "mandar el suelo
+  hacia atrás"). `--estrategia "Por objeto"` para capturas.
+- La consola de Debug imprime θ_max de las tres estrategias al arrancar.
+- 7 pruebas nuevas (66): la de cada objeto coincide con `invertirProfundidad`
+  en las tres estrategias; la global es la misma para todos; cada objeto
+  queda quieto en su pivote; el ID sale de la foto; cada punto usa la de su
+  objeto; medir por punto da lo mismo que con una H.
+
+**Primera medida (cubo, s = 1, umbral 1°)**
+
+| Estrategia | θ_max | θ' en θ = 10° | Error en θ = 10° |
+|---|---|---|---|
+| Global | ±9° | −9.0° | 1.16° |
+| Por objeto | ±10° | −9.5° | 1.06° |
+| Híbrida (s_orden = 0.5) | ±10° | −9.2° | 1.03° |
+
+---
+
 ## Desviaciones
 
 - **R4.5 compara solo el interior de la imagen.** Contando todos los píxeles
