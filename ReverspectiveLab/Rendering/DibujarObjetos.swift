@@ -21,10 +21,18 @@ extension Escena {
     /// textura y malla. Los dos fragment shaders leen la textura en el mismo
     /// índice (0), así que el mismo enlace sirve para los dos.
     ///
-    /// - Parameter viewProjection: proyección × vista de la cámara que mira
-    ///   (la del visor o C).
-    func dibujarObjetos(encoder: MTLRenderCommandEncoder, viewProjection: simd_float4x4) {
+    /// - Parameters:
+    ///   - viewProjection: proyección × vista de la cámara que mira (la del
+    ///     visor o C).
+    ///   - antesDeCadaObjeto: se llama antes de dibujar las superficies de
+    ///     cada objeto, para subir lo que depende del objeto y no de la
+    ///     superficie. La malla (R26) sube ahí la homografía del objeto.
+    func dibujarObjetos(encoder: MTLRenderCommandEncoder, viewProjection: simd_float4x4,
+                        antesDeCadaObjeto: (ObjetoEscena) -> Void = { _ in }) {
+        // No opcional a propósito: un closure opcional siempre es "escaping"
+        // en Swift, y este se llama solo durante el bucle.
         for obj in objetos {
+            antesDeCadaObjeto(obj)
             for superficie in obj.superficies {
                 // El ID es del objeto; el resto, de la superficie y su material.
                 let material = superficie.material

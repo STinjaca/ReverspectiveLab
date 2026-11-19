@@ -56,6 +56,10 @@ final class EstadoVisor {
     var pivoteInclinacion: Float = 0
     /// Leer la foto de color con mipmaps en la vista Pieza (foto) (R19).
     var mipmapsFoto = true
+    /// Un `s` de relieve propio para algunos objetos, por nombre (R26.5):
+    /// por ejemplo `["piso": -1]` deja el piso como está mientras el resto
+    /// se invierte. Viene de `--s-objeto piso=-1,pared=0`.
+    var sPorObjeto: [String: Float] = [:]
     /// Capas encendidas del modo debug (R18).
     var capasDebug: Set<CapaDebug> = CapaDebug.porDefecto
     /// La cámara del visor. La mueven los gestos y los botones; orbita
@@ -131,6 +135,9 @@ final class EstadoVisor {
     /// - `--s 0.5`: arranca con ese `s` (de −1 a 1);
     /// - `--debug todo`: arranca con todas las capas del modo debug;
     /// - `--fotos`: arranca mostrando las fotos de C;
+    /// - `--estrategia "Por objeto"`: arranca con esa estrategia (el texto
+    ///   de `Estrategia`);
+    /// - `--s-objeto piso=-1,pared=0`: un `s` propio para esos objetos;
     /// - `--orbita 10`: arranca orbitado 10° alrededor de P, en horizontal
     ///   (θ = 10°);
     /// - `--espacio 1/z`: arranca invirtiendo en 1/z (el texto de
@@ -153,6 +160,13 @@ final class EstadoVisor {
         if let s = valor("--s").flatMap(Float.init) { parametros.s = min(max(s, -1), 1) }
         if valor("--debug") == "todo" { capasDebug = Set(CapaDebug.allCases) }
         if argumentos.contains("--fotos") { mostrarFotos = true }
+        if let lista = valor("--s-objeto") {
+            for par in lista.split(separator: ",") {
+                let partes = par.split(separator: "=")
+                if partes.count == 2, let s = Float(partes[1]) { sPorObjeto[String(partes[0])] = min(max(s, -1), 1) }
+            }
+        }
+        if let e = valor("--estrategia").flatMap(Estrategia.init(rawValue:)) { parametros.estrategia = e }
         if let espacio = valor("--espacio").flatMap(EspacioInversion.init(rawValue:)) {
             parametros.espacio = espacio
         }

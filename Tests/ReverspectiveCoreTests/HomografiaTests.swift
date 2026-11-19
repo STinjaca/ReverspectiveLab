@@ -134,3 +134,52 @@ func elPivoteQuedaFijo(s: Float) {
         #expect(abs(r.w - h.q(x)) < 1e-5)
     }
 }
+
+// MARK: - Una homografía por objeto (R26)
+
+// lp> prueba-homografia-por-objeto
+/// La homografía de cada objeto coincide con `invertirProfundidad` (la
+/// inversión en 1/z de R14) en las tres estrategias: la pieza de la foto y
+/// la malla son la misma inversión.
+@Test(arguments: Estrategia.allCases)
+func laDeCadaObjetoCoincideConR14(estrategia: Estrategia) {
+    let pivotes = Pivotes(global: 4, porObjeto: [1: 3.5, 2: 4.6])
+    let parametros = ParametrosInversion(estrategia: estrategia, s: 0.8, sOrdenHibrida: 0.3,
+                                         espacio: .inversoProfundidad)
+    let adelante = simd_normalize(camaraOblicua.objetivo - camaraOblicua.posicion)
+    for id: UInt16 in [1, 2] {
+        let h = Homografia.deObjeto(id, camara: camaraOblicua, pivotesZ: pivotes,
+                                    sOrden: parametros.sOrden, sRelieve: parametros.s)
+        for x in puntosG0 {
+            let z = simd_dot(x - h.centro, adelante)
+            let r14 = invertirProfundidad(z: z, id: id, parametros: parametros, pivotes: pivotes)
+            guard !r14.recortado else { continue }
+            let zH = simd_dot(h.aplicar(x) - h.centro, adelante)
+            #expect(abs(zH - r14.z) < 1e-4 * r14.z)
+        }
+    }
+}
+// lp< prueba-homografia-por-objeto
+
+/// Con la estrategia global, la de cualquier objeto es la homografía frontal
+/// de siempre (no depende del pivote del objeto).
+@Test func laGlobalEsLaMismaParaTodos() {
+    let pivotes = Pivotes(global: 5.5, porObjeto: [1: 3.5, 2: 7])
+    let frontal = hEjemplo(s: 0.7)
+    for id: UInt16 in [1, 2] {
+        let h = Homografia.deObjeto(id, camara: camaraOblicua, pivotesZ: pivotes, sOrden: 0.7, sRelieve: 0.7)
+        #expect(simd_length(h.l - frontal.l) < 1e-5)
+        #expect(abs(h.m - frontal.m) < 1e-6)
+        for x in puntosG0 { #expect(cerca(h.aplicar(x), frontal.aplicar(x))) }
+    }
+}
+
+/// Por objeto: el pivote de cada objeto (su mediana de z) es su plano fijo.
+@Test func porObjetoCadaUnoGiraEnSuPivote() {
+    let pivotes = Pivotes(global: 5.5, porObjeto: [1: 4.2])
+    let h = Homografia.deObjeto(1, camara: camaraOblicua, pivotesZ: pivotes, sOrden: -1, sRelieve: 1)
+    let adelante = simd_normalize(camaraOblicua.objetivo - camaraOblicua.posicion)
+    let enPivote = camaraOblicua.posicion + adelante * 4.2 + SIMD3<Float>(0.3, -0.2, 0) * 0.01
+    let y = h.aplicar(enPivote) - h.centro
+    #expect(abs(simd_dot(y, adelante) - simd_dot(enPivote - h.centro, adelante)) < 1e-3)
+}

@@ -17,3 +17,6 @@ xcshareddata/
 # Documento literate: el PDF y los intermedios se generan con compilar.sh
 docs/literate/build/
 docs/literate/*.pdf
+
+# Worktrees de los agentes de Claude Code (una rama por hito)
+.claude/worktrees/

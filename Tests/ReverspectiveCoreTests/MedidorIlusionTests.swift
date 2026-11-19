@@ -76,3 +76,17 @@ func medirPasillo(s: Float, theta: Float) -> MedicionIlusion {
     let antes = try #require(b.min { abs($0.theta - (positivo - 1)) < abs($1.theta - (positivo - 1)) })
     #expect(antes.errorGrados <= 1)
 }
+
+/// Con una función por punto que es la misma homografía para todos, el
+/// medidor da lo mismo que con la homografía: el camino de R26 no cambia
+/// la medida de la estrategia global.
+@Test func medirPorPuntoEsIgualAMedirConH() {
+    let h = Homografia(camara: camaraPasillo, distancia: 4.1, s: 1)
+    let visor = MedidorIlusion.visorOrbitado(camaraC: camaraPasillo, p: pPasillo, theta: 8)
+    let a = MedidorIlusion.medir(homografia: h, muestras: muestrasPasillo, camaraC: camaraPasillo,
+                                 p: pPasillo, visor: visor)
+    let b = MedidorIlusion.medir(transformar: { h.aplicar($0) }, muestras: muestrasPasillo,
+                                 camaraC: camaraPasillo, p: pPasillo, visor: visor)
+    #expect(abs(a.errorPixeles - b.errorPixeles) < 1e-3)
+    #expect(abs(a.thetaAparente - b.thetaAparente) < 1e-3)
+}

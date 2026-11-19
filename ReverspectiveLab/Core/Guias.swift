@@ -126,13 +126,20 @@ func recortarSegmento(_ a: SIMD3<Float>, _ b: SIMD3<Float>, homografia h: Homogr
 /// Arma los segmentos de las capas pedidas.
 struct Guias {
     let guias: GuiasEscena
+    /// La homografía global: la de los planos (pivote, infinito y fuga).
     let homografia: Homografia
+    /// La homografía del objeto al que pertenece un punto de G0 (R26). Sin
+    /// ella, todo usa `homografia` (la estrategia global).
+    var homografiaDe: ((SIMD3<Float>) -> Homografia)? = nil
     /// Tamaño de los planos dibujados, en metros (lado del cuadrado).
     var ladoPlanos: Float = 4
     /// Recorte en q para lo que pasa cerca del infinito (ver `recortarSegmento`).
     var qMinimo: Float = 0.15
 
     private var c: SIMD3<Float> { homografia.centro }
+
+    /// La homografía con que se transforma el punto `p` de G0.
+    private func h(_ p: SIMD3<Float>) -> Homografia { homografiaDe?(p) ?? homografia }
 
     /// Todos los segmentos de las capas encendidas.
     func segmentos(capas: Set<CapaDebug>) -> [SegmentoGuia] {
@@ -161,18 +168,22 @@ struct Guias {
             // Una cruz en cada fuga física y, desde cada arista de G1
             // paralela a esa familia, su prolongación hasta la fuga: ahí se
             // ve que las paralelas de G0 se cruzan de verdad en G1.
+            // Con una homografía por objeto (R26), la misma familia tiene una
+            // fuga física por objeto: cada arista usa la de su objeto.
             var r: [SegmentoGuia] = []
+            var fugas: [SIMD3<Float>] = []
             for familia in guias.familias {
-                guard let fuga = homografia.fugaFisica(direccion: familia.direccion) else { continue }
-                r += cruz(en: fuga, color: color)
                 for (a, b) in guias.aristas where esParalela(a, b, a: familia.direccion) {
-                    guard let (a0, b0) = recortarSegmento(a, b, homografia: homografia, qMinimo: qMinimo) else { continue }
-                    let a1 = homografia.aplicar(a0), b1 = homografia.aplicar(b0)
+                    let ha = h((a + b) / 2)
+                    guard let fuga = ha.fugaFisica(direccion: familia.direccion),
+                          let (a0, b0) = recortarSegmento(a, b, homografia: ha, qMinimo: qMinimo) else { continue }
+                    if !fugas.contains(where: { simd_distance($0, fuga) < 1e-3 }) { fugas.append(fuga) }
+                    let a1 = ha.aplicar(a0), b1 = ha.aplicar(b0)
                     let masCerca = simd_distance(a1, fuga) < simd_distance(b1, fuga) ? a1 : b1
                     r.append(seg(masCerca, fuga))
                 }
             }
-            return r
+            return fugas.flatMap { cruz(en: $0, color: color) } + r
 
         case .pivote:
             return rejilla(k: 1, color: color)
@@ -187,26 +198,29 @@ struct Guias {
             // De C hasta un poco más allá del más lejano de p₀ y p₁: el rayo
             // contiene a los dos.
             return puntosMuestra().map { p0 in
-                let p1 = homografia.aplicar(p0)
+                let p1 = h(p0).aplicar(p0)
                 let largo = max(simd_distance(p0, c), simd_distance(p1, c)) * 1.05
                 return seg(c, c + simd_normalize(p0 - c) * largo)
             }
 
         case .correspondencias:
             return puntosMuestra().flatMap { p0 in
-                [seg(p0, homografia.aplicar(p0))] + cruz(en: homografia.aplicar(p0), color: color, tam: 0.03)
+                let p1 = h(p0).aplicar(p0)
+                return [seg(p0, p1)] + cruz(en: p1, color: color, tam: 0.03)
             }
         }
     }
     // lp< segmentos-de-capa
 
-    /// Las aristas de G1: cada arista de G0 recortada en q y transformada.
+    /// Las aristas de G1: cada arista de G0 recortada en q y transformada con
+    /// la homografía de su objeto (la de su punto medio).
     /// Por ser H proyectiva, la imagen de un segmento es el segmento entre
     /// las imágenes de sus extremos (si no cruza el infinito).
     func aristasG1() -> [(SIMD3<Float>, SIMD3<Float>)] {
         guias.aristas.compactMap { a, b in
-            recortarSegmento(a, b, homografia: homografia, qMinimo: qMinimo)
-                .map { (homografia.aplicar($0.0), homografia.aplicar($0.1)) }
+            let ha = h((a + b) / 2)
+            return recortarSegmento(a, b, homografia: ha, qMinimo: qMinimo)
+                .map { (ha.aplicar($0.0), ha.aplicar($0.1)) }
         }
     }
 
@@ -215,7 +229,7 @@ struct Guias {
     private func puntosMuestra() -> [SIMD3<Float>] {
         var vistos: [SIMD3<Float>] = []
         for (a, b) in guias.aristas {
-            for p in [a, b] where homografia.q(p) >= qMinimo
+            for p in [a, b] where h(p).q(p) >= qMinimo
                 && !vistos.contains(where: { simd_distance($0, p) < 1e-3 }) {
                 vistos.append(p)
             }

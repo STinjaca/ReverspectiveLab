@@ -83,15 +83,18 @@ enum PiezaMalla {
     // lp< malla-pipeline
 
     // lp> malla-dibujar
-    /// Dibuja la escena transformada por `homografia`, vista con
-    /// `vistaProyeccion` (la cámara del visor, o C en la autoprueba).
+    /// Dibuja la escena transformada, vista con `vistaProyeccion` (la cámara
+    /// del visor, o C en la autoprueba). Cada objeto con su homografía
+    /// (`homografiaDe`): con la estrategia global es la misma para todos; con
+    /// la por objeto o la híbrida, cada uno tiene la suya (R26).
     ///
     /// Reusa `dibujarObjetos`: sube por objeto los mismos uniforms, textura
-    /// y malla que la escena. Lo único nuevo va en el buffer 3 y en la
-    /// textura 1 (la foto de distancia).
+    /// y malla que la escena. Lo único nuevo va en el buffer 3 (subido antes
+    /// de cada objeto, con su homografía) y en la textura 1 (la foto de
+    /// distancia).
     static func dibujar(encoder: MTLRenderCommandEncoder, pipeline: MTLRenderPipelineState,
-                        escena: Escena, homografia: Homografia, vistaProyeccion: simd_float4x4,
-                        fotos: FotosC, opciones: OpcionesMalla) {
+                        escena: Escena, homografiaDe: (ObjetoEscena) -> Homografia,
+                        vistaProyeccion: simd_float4x4, fotos: FotosC, opciones: OpcionesMalla) {
         encoder.pushDebugGroup("Pieza (malla)")
         encoder.setRenderPipelineState(pipeline)
         // H puede voltear el sentido de los triángulos vistos desde el visor.
@@ -103,18 +106,20 @@ enum PiezaMalla {
         var scene = SceneUniforms(lightPosition: escena.luz, cameraPosition: camaraC.posicion)
         encoder.setFragmentBytes(&scene, length: MemoryLayout<SceneUniforms>.stride, index: 2)
 
-        var u = MallaUniforms(homografia: homografia.matriz,
+        var u = MallaUniforms(homografia: matrix_identity_float4x4,
                               vistaProyeccion: vistaProyeccion,
                               vistaProyeccionC: camaraC.matrizProyeccion(aspect: 1) * camaraC.matrizVista(),
                               centroC: SIMD4<Float>(camaraC.posicion, 1),
                               correccionQ: opciones.correccionQ ? 1 : 0,
                               visibilidad: opciones.soloLoQueVeC ? 1 : 0,
                               margen: margenVisibilidad)
-        encoder.setVertexBytes(&u, length: MemoryLayout<MallaUniforms>.stride, index: 3)
-        encoder.setFragmentBytes(&u, length: MemoryLayout<MallaUniforms>.stride, index: 3)
         encoder.setFragmentTexture(fotos.distancia, index: 1)
 
-        escena.dibujarObjetos(encoder: encoder, viewProjection: vistaProyeccion)
+        escena.dibujarObjetos(encoder: encoder, viewProjection: vistaProyeccion) { objeto in
+            u.homografia = homografiaDe(objeto).matriz
+            encoder.setVertexBytes(&u, length: MemoryLayout<MallaUniforms>.stride, index: 3)
+            encoder.setFragmentBytes(&u, length: MemoryLayout<MallaUniforms>.stride, index: 3)
+        }
         encoder.popDebugGroup()
     }
     // lp< malla-dibujar
