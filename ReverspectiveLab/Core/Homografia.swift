@@ -51,18 +51,33 @@ struct PlanoPivote: Equatable {
 // lp< plano-pivote
 
 // lp> homografia
-/// La homografía G0 → G1 para un centro C, un plano pivote y un `s`.
+/// La homografía G0 → G1: un centro C y la última fila de la matriz, (ℓ, m).
+///
+/// Guarda (ℓ, m) directamente porque no toda homografía útil sale de un
+/// plano pivote y un `s`: las de la estrategia por objeto e híbrida (R26)
+/// tienen otra ℓ por objeto. Los dos constructores de abajo cubren los dos
+/// casos.
 struct Homografia {
     /// El centro de proyección: la cámara C. Sus rayos quedan fijos.
     let centro: SIMD3<Float>
-    let pivote: PlanoPivote
-    /// −1 = identidad, 0 = cuadro plano, 1 = inversión completa.
+    /// ℓ y m: la última fila de la matriz (lo único que no es identidad).
+    let l: SIMD3<Float>
+    let m: Float
+    /// El factor de relieve: m = −s. −1 = identidad, 0 = cuadro plano,
+    /// 1 = inversión completa.
     let s: Float
+    /// El plano de los puntos que no se mueven (q = 1). Lo usan las guías.
+    let pivote: PlanoPivote
 
+    /// La homografía de un plano pivote y un `s`: `ℓ = (1 + s)·n`, `m = −s`,
+    /// con `n·Y = 1` el plano. Es la estrategia global de R14.
     init(centro: SIMD3<Float>, pivote: PlanoPivote, s: Float) {
+        let n = pivote.normal / simd_dot(pivote.normal, pivote.punto - centro)
         self.centro = centro
         self.pivote = pivote
         self.s = s
+        self.l = (1 + s) * n
+        self.m = -s
     }
 
     /// Atajo para el caso de la app: plano frontal a D de la cámara C.
@@ -72,6 +87,47 @@ struct Homografia {
                   s: s)
     }
 
+    // lp> homografia-por-objeto
+    /// La homografía de un objeto con la fórmula general de R7 en 1/z
+    /// (R26). Para el objeto b, con W = 1/D y w_b = 1/d_b (medianas de z):
+    ///
+    ///     w' = [W + (W − w_b)·s_orden] + (w_b − w)·s_relieve = A_b − s·w
+    ///     A_b = W + (W − w_b)·s_orden + w_b·s
+    ///
+    /// Es afín en w = 1/z, y eso es una homografía: `1/z' = A_b − s/z`
+    /// equivale a `q = A_b·z − s`, o sea `ℓ = A_b·adelante` y `m = −s`. Cada
+    /// objeto tiene su A_b (su propia ℓ); con `s_orden = s` (la global)
+    /// A_b = W·(1 + s) para todos y sale la de siempre.
+    ///
+    /// - Parameters:
+    ///   - pivotesZ: las medianas de z (`PivotesPorEspacio.profundidad`).
+    ///   - sOrden, sRelieve: los de `ParametrosInversion` (`sOrden`, `s`).
+    ///     Van aparte para poder darle a un objeto otro `s` sin cambiar el
+    ///     orden entre objetos (R26.5).
+    static func deObjeto(_ id: UInt16, camara: Camara, pivotesZ: Pivotes,
+                         sOrden: Float, sRelieve s: Float) -> Homografia {
+        let adelante = simd_normalize(camara.objetivo - camara.posicion)
+        let W = 1 / pivotesZ.global, wb = 1 / pivotesZ.pivote(de: id)
+        let A = W + (W - wb) * sOrden + wb * s
+        let l = A * adelante
+        // El plano fijo (q = 1): ℓ·Y = 1 + s, frontal a z = (1 + s)/A. Si no
+        // existe (s = −1 o A = 0), se usa el pivote global, que sirve igual
+        // para dibujar las guías.
+        let zFijo: Float = abs(1 + s) > 1e-4 && abs(A) > 1e-6 && (1 + s) / A > 0 ? (1 + s) / A : pivotesZ.global
+        return Homografia(centro: camara.posicion, l: l, m: -s, s: s,
+                          pivote: PlanoPivote(punto: camara.posicion + adelante * zFijo, normal: adelante))
+    }
+    // lp< homografia-por-objeto
+
+    /// Directo con (ℓ, m); lo usa `deObjeto`.
+    private init(centro: SIMD3<Float>, l: SIMD3<Float>, m: Float, s: Float, pivote: PlanoPivote) {
+        self.centro = centro
+        self.l = l
+        self.m = m
+        self.s = s
+        self.pivote = pivote
+    }
+
     /// El plano pivote escrito como `n·Y = 1`, con Y relativo a C.
     ///
     /// Si el plano es `ν·(X − Q) = 0`, con Y = X − C queda
@@ -79,10 +135,6 @@ struct Homografia {
     var n: SIMD3<Float> {
         pivote.normal / simd_dot(pivote.normal, pivote.punto - centro)
     }
-
-    /// ℓ y m: la última fila de la matriz (lo único que no es identidad).
-    var l: SIMD3<Float> { (1 + s) * n }
-    var m: Float { -s }
 
     /// q = ℓ·Y + m: la cuarta coordenada homogénea de H·X.
     ///

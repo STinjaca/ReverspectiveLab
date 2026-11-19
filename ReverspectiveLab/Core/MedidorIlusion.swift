@@ -61,14 +61,23 @@ enum MedidorIlusion {
     ///   - visor: dónde está y hacia dónde mira el visor.
     static func medir(homografia: Homografia, muestras: [SIMD3<Float>], camaraC: Camara,
                       p: SIMD3<Float>, visor: Camara) -> MedicionIlusion {
+        medir(transformar: { homografia.q($0) > 1e-3 ? homografia.aplicar($0) : nil },
+              muestras: muestras, camaraC: camaraC, p: p, visor: visor)
+    }
+
+    /// Lo mismo con cualquier G0 → G1, dada como función por punto (R26):
+    /// con la estrategia por objeto cada muestra se transforma con la
+    /// homografía de su objeto. Devuelve `nil` para un punto sin imagen.
+    static func medir(transformar: (SIMD3<Float>) -> SIMD3<Float>?, muestras: [SIMD3<Float>],
+                      camaraC: Camara, p: SIMD3<Float>, visor: Camara) -> MedicionIlusion {
         let f = (ladoImagen / 2) / tan(Double(visor.fovGrados) * .pi / 360)
         let theta = anguloAlrededor(visor.posicion, de: camaraC.posicion, p: p)
 
         // Lo que ve el visor: cada punto de G0 llevado a G1 y proyectado.
         let ojoVisor = Ojo(camara: visor, focal: f)
         var puntos: [SIMD3<Double>] = [], objetivo: [SIMD2<Double>] = []
-        for x in muestras where homografia.q(x) > 1e-3 {
-            guard let px = ojoVisor.proyectar(SIMD3<Double>(homografia.aplicar(x))) else { continue }
+        for x in muestras {
+            guard let x1 = transformar(x), let px = ojoVisor.proyectar(SIMD3<Double>(x1)) else { continue }
             puntos.append(SIMD3<Double>(x))
             objetivo.append(px)
         }
@@ -94,8 +103,15 @@ enum MedidorIlusion {
     /// Mide en una órbita horizontal de θ = −rango…rango grados, cada `paso`.
     static func barrido(homografia: Homografia, muestras: [SIMD3<Float>], camaraC: Camara,
                         p: SIMD3<Float>, rango: Float = 30, paso: Float = 1) -> [MedicionIlusion] {
+        barrido(transformar: { homografia.q($0) > 1e-3 ? homografia.aplicar($0) : nil },
+                muestras: muestras, camaraC: camaraC, p: p, rango: rango, paso: paso)
+    }
+
+    /// El barrido con cualquier G0 → G1 por punto (ver `medir(transformar:…)`).
+    static func barrido(transformar: (SIMD3<Float>) -> SIMD3<Float>?, muestras: [SIMD3<Float>],
+                        camaraC: Camara, p: SIMD3<Float>, rango: Float = 30, paso: Float = 1) -> [MedicionIlusion] {
         stride(from: -rango, through: rango, by: paso).map { theta in
-            medir(homografia: homografia, muestras: muestras, camaraC: camaraC, p: p,
+            medir(transformar: transformar, muestras: muestras, camaraC: camaraC, p: p,
                   visor: visorOrbitado(camaraC: camaraC, p: p, theta: theta))
         }
     }
