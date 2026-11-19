@@ -48,10 +48,21 @@ let hPasillo = Homografia(camara: camaraPasillo, distancia: 4.4, s: 1)
     }
 }
 
-/// Toda capa de la tabla produce algo en el pasillo, con su color.
-@Test(arguments: CapaDebug.allCases)
-func cadaCapaDibujaAlgo(capa: CapaDebug) {
-    let segmentos = Guias(guias: guiasPasillo, homografia: hPasillo).segmentos(de: capa)
+/// Todo trazo produce algo en el pasillo, con su color.
+@Test(arguments: TrazoDebug.allCases)
+func cadaTrazoDibujaAlgo(trazo: TrazoDebug) {
+    let segmentos = Guias(guias: guiasPasillo, homografia: hPasillo).segmentos(de: trazo)
     #expect(!segmentos.isEmpty)
-    #expect(segmentos.allSatisfy { $0.color == capa.color })
+    #expect(segmentos.allSatisfy { $0.color == trazo.color })
+}
+
+/// Cada capa dibuja exactamente los segmentos de sus trazos, y entre las
+/// cuatro capas están todos los trazos (ninguno quedó sin capa).
+@Test func lasCapasAgrupanTodosLosTrazos() {
+    let guias = Guias(guias: guiasPasillo, homografia: hPasillo)
+    for capa in CapaDebug.allCases {
+        #expect(guias.segmentos(de: capa).count == capa.trazos.map { guias.segmentos(de: $0).count }.reduce(0, +))
+    }
+    let cubiertos = Set(CapaDebug.allCases.flatMap(\.trazos).map { "\($0)" })
+    #expect(cubiertos.count == TrazoDebug.allCases.count)
 }
