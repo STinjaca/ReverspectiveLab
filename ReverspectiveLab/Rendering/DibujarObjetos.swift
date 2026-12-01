@@ -24,14 +24,17 @@ extension Escena {
     /// - Parameters:
     ///   - viewProjection: proyección × vista de la cámara que mira (la del
     ///     visor o C).
+    ///   - soloObjeto: si no es `nil`, dibuja solo el objeto con ese ID. Las
+    ///     capas por objeto (R32) toman así una foto de cada objeto solo.
     ///   - antesDeCadaObjeto: se llama antes de dibujar las superficies de
     ///     cada objeto, para subir lo que depende del objeto y no de la
     ///     superficie. La malla (R26) sube ahí la homografía del objeto.
     func dibujarObjetos(encoder: MTLRenderCommandEncoder, viewProjection: simd_float4x4,
+                        soloObjeto: UInt16? = nil,
                         antesDeCadaObjeto: (ObjetoEscena) -> Void = { _ in }) {
         // No opcional a propósito: un closure opcional siempre es "escaping"
         // en Swift, y este se llama solo durante el bucle.
-        for obj in objetos {
+        for obj in objetos where soloObjeto == nil || obj.id == soloObjeto {
             antesDeCadaObjeto(obj)
             for superficie in obj.superficies {
                 // El ID es del objeto; el resto, de la superficie y su material.

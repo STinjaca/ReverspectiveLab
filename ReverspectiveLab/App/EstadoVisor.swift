@@ -70,8 +70,17 @@ final class EstadoVisor {
     var resaltarParedes = false
     /// Teñir de azul las caras que el visor ve por detrás.
     var marcarTraseras = false
-    /// Interruptores de la vista malla (corrección q, solo lo que ve C).
-    var opcionesMalla = OpcionesMalla()
+    /// Interruptores de la vista malla (corrección q, solo lo que ve C,
+    /// oclusión, huecos y capas).
+    var opcionesMalla = OpcionesMalla() {
+        didSet {
+            // Las capas solo con oclusión original (R32.4): con la física,
+            // lo escondido quedaría delante de lo que C ve.
+            if opcionesMalla.oclusion == .fisica && opcionesMalla.capasPorObjeto {
+                opcionesMalla.capasPorObjeto = false
+            }
+        }
+    }
     /// Giro del plano pivote alrededor del eje vertical de C, en grados.
     /// Solo en la vista malla: la estrategia global usa el plano frontal (0).
     var pivoteGiro: Float = 0
@@ -237,6 +246,8 @@ final class EstadoVisor {
     ///   `EspacioInversion`);
     /// - `--oclusion original`: arranca con la oclusión original (R30);
     /// - `--huecos`: arranca con "Ver huecos" (R31);
+    /// - `--capas`: arranca con capas por objeto (R32; necesita
+    ///   `--oclusion original`, si no se apaga sola);
     /// - `--seguir-cabeza`: arranca siguiendo la cabeza con la webcam (R28);
     /// - `--cabeza-sin-invertir`: la cabeza mueve el visor al mismo lado
     ///   también en la pieza (R29), para comparar;
@@ -262,6 +273,7 @@ final class EstadoVisor {
             opcionesMalla.oclusion = oclusion
         }
         if argumentos.contains("--huecos") { opcionesMalla.verHuecos = true }
+        if argumentos.contains("--capas") { opcionesMalla.capasPorObjeto = true }
         if argumentos.contains("--sin-mipmaps") { mipmapsFoto = false }
         if let s = valor("--s").flatMap(Float.init) { parametros.s = min(max(s, -1), 1) }
         if valor("--debug") == "todo" { capasDebug = Set(CapaDebug.allCases) }

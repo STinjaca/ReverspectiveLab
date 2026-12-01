@@ -41,7 +41,11 @@ final class PasadaFotos {
 
     /// Deja escritas en `commandBuffer` las órdenes para tomar las fotos.
     /// No hace `present`: esto no va a la pantalla.
-    func tomar(escena: Escena, fotos: FotosC, commandBuffer: MTLCommandBuffer) {
+    ///
+    /// - Parameter soloObjeto: si no es `nil`, la foto es de ese objeto solo,
+    ///   como si los demás no existieran (una capa, R32): sale también lo
+    ///   que los otros le tapan a C.
+    func tomar(escena: Escena, fotos: FotosC, commandBuffer: MTLCommandBuffer, soloObjeto: UInt16? = nil) {
         // Sin vista no hay currentRenderPassDescriptor: se arma a mano.
         let pasada = MTLRenderPassDescriptor()
         configurar(pasada.colorAttachments[0], textura: fotos.color, borrarCon: fondo)
@@ -69,7 +73,7 @@ final class PasadaFotos {
         encoder.setRenderPipelineState(pipelineState)
         encoder.setDepthStencilState(depthState)
 
-        escena.dibujarObjetos(encoder: encoder, viewProjection: viewProjection)
+        escena.dibujarObjetos(encoder: encoder, viewProjection: viewProjection, soloObjeto: soloObjeto)
 
         encoder.endEncoding()
 
