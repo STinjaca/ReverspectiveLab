@@ -77,7 +77,7 @@ final class Renderer: NSObject, MTKViewDelegate {
     let pieza: Pieza
     let pipelinePieza: MTLRenderPipelineState
     /// Pipeline de la pieza como malla (G0 → G1), para la pantalla.
-    let pipelineMalla: MTLRenderPipelineState
+    let malla: PiezaMalla
     /// Puntos de G0 que ve C, sacados de las fotos: las muestras del
     /// medidor de ilusión (R21).
     let muestrasIlusion: [SIMD3<Float>]
@@ -196,10 +196,8 @@ final class Renderer: NSObject, MTKViewDelegate {
         self.pipelinePieza = pieza.crearPipeline(formatoColor: vista.colorPixelFormat,
                                                  formatoProfundidad: vista.depthStencilPixelFormat,
                                                  muestras: vista.sampleCount)
-        self.pipelineMalla = PiezaMalla.crearPipeline(device: device, library: library,
-                                                      formatoColor: vista.colorPixelFormat,
-                                                      formatoProfundidad: vista.depthStencilPixelFormat,
-                                                      muestras: vista.sampleCount)
+        self.malla = PiezaMalla(device: device, library: library, formatoColor: vista.colorPixelFormat,
+                                formatoProfundidad: vista.depthStencilPixelFormat, muestras: vista.sampleCount)
         self.muestrasIlusion = Self.muestrasDeLasFotos(fotosLeidas, rayos: rayos,
                                                        origen: escena.camaraC.posicion)
         self.lineas = Lineas(device: device, library: library, formatoColor: vista.colorPixelFormat,
@@ -222,10 +220,17 @@ final class Renderer: NSObject, MTKViewDelegate {
         chequeos.append(revisarOtroEspacioDesdeC())
         chequeos.append(Autoprueba.revisarProfundidades(fotosLeidas, rayos: rayos, adelante: adelanteC,
                                                         pivoteZ: pivotes.profundidad.global))
-        chequeos.append(Autoprueba.revisarMallaDesdeC(device: device, commandQueue: commandQueue,
-                                                      library: library, escena: escena,
-                                                      homografia: homografia(s: 1), fotos: fotos,
-                                                      leidas: fotosLeidas))
+        // La malla desde C, con las dos oclusiones (R17.6 de v0.4 y R30.4).
+        for oclusion in Oclusion.allCases {
+            var opciones = OpcionesMalla()
+            opciones.oclusion = oclusion
+            chequeos.append(Autoprueba.revisarMallaDesdeC(device: device, commandQueue: commandQueue,
+                                                          library: library, escena: escena,
+                                                          homografia: homografia(s: 1), fotos: fotos,
+                                                          visibilidad: VisibilidadC(distancia: fotos.distancia,
+                                                                                    rango: rangoDistancias),
+                                                          leidas: fotosLeidas, opciones: opciones))
+        }
         Autoprueba.imprimir(chequeos)
         imprimirMedidor()
         estado.autoprueba = chequeos
@@ -528,10 +533,11 @@ final class Renderer: NSObject, MTKViewDelegate {
             pieza.dibujar(encoder: encoder, viewProjection: viewProjection, colorFoto: fotos.color,
                           interruptores: interruptores)
         case .malla:
-            PiezaMalla.dibujar(encoder: encoder, pipeline: pipelineMalla, escena: escena,
-                               homografiaDe: { [t = transformacionActual()] objeto in t.homografia(de: objeto.id) },
-                               vistaProyeccion: viewProjection, fotos: fotos,
-                               opciones: estado.opcionesMalla)
+            malla.dibujar(encoder: encoder, escena: escena,
+                          homografiaDe: { [t = transformacionActual()] objeto in t.homografia(de: objeto.id) },
+                          vistaProyeccion: viewProjection,
+                          visibilidad: VisibilidadC(distancia: fotos.distancia, rango: rangoDistancias),
+                          opciones: estado.opcionesMalla)
         case .escena:
             encoder.setRenderPipelineState(pipelineState)
             escena.dibujarObjetos(encoder: encoder, viewProjection: viewProjection)

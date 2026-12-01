@@ -374,9 +374,11 @@ struct MallaUniforms {
     uint correccionQ;           // 1 = posición homogénea (lo correcto); 0 = dividir por q
     uint visibilidad;           // 1 = descartar lo que C no ve
     float margen;               // tolerancia relativa al comparar con la foto
-    float relleno;              // para que el tamaño sea múltiplo de 16
+    float dMin;                 // rango de distancias a C de todo lo que se dibuja (R30),
+    float dMax;                 //   para la profundidad de la oclusión original
+    float relleno[3];           // para que el tamaño sea múltiplo de 16
 };
-static_assert(sizeof(MallaUniforms) == 224, "MallaUniforms tiene que medir lo mismo que en Swift");
+static_assert(sizeof(MallaUniforms) == 240, "MallaUniforms tiene que medir lo mismo que en Swift");
 // lp< malla-uniforms-metal
 
 /// Lo que sale de `vs_malla`: los atributos de G0 tal cual. Cuáles se
@@ -505,12 +507,11 @@ static float fraccionVisible(texture2d<float> distanciaC, float2 uvFoto, float d
 /// **Luz pintada.** Se sombrea en G0 con `sombrear` y con la cámara en C
 /// (el Renderer pone `scene.cameraPosition = C`): la luz no depende de la
 /// forma de G1 ni de dónde esté el visor, igual que en la foto.
-fragment float4 fs_malla(MallaFragmentoIn in [[stage_in]],
-                         constant Uniforms &uniforms [[buffer(1)]],
-                         constant SceneUniforms &scene [[buffer(2)]],
-                         constant MallaUniforms &m [[buffer(3)]],
-                         texture2d<float> textura [[texture(0)]],
-                         texture2d<float> distanciaC [[texture(1)]]) {
+/// Lo común a `fs_malla` y `fs_malla_original`: el color sombreado en G0 y,
+/// en el alfa, qué fracción del punto ve C. Alfa 0 = nada que pintar (quien
+/// llama descarta).
+static float4 colorMalla(MallaFragmentoIn in, constant Uniforms &uniforms, constant SceneUniforms &scene,
+                         constant MallaUniforms &m, texture2d<float> textura, texture2d<float> distanciaC) {
     VertexOut g0;
     g0.position = in.position;
     g0.worldPosition = in.g0;
@@ -521,23 +522,80 @@ fragment float4 fs_malla(MallaFragmentoIn in [[stage_in]],
     if (m.visibilidad != 0) {
         float4 clip = m.vistaProyeccionC * float4(g0.worldPosition, 1.0);
         if (clip.w <= 0.0) {
-            discard_fragment();
+            return float4(0.0);
         }
         float2 ndc = clip.xy / clip.w;
         if (abs(ndc.x) > 1.0 || abs(ndc.y) > 1.0) {
-            discard_fragment();
+            return float4(0.0);
         }
         // NDC → (0…1) sobre la foto, fila 0 arriba (como en `Rayos.swift`).
         float2 uvFoto = float2((ndc.x + 1.0) * 0.5, (1.0 - ndc.y) * 0.5);
         float d = distance(g0.worldPosition, m.centroC.xyz);
         cobertura = fraccionVisible(distanciaC, uvFoto, d, m.margen);
         if (cobertura <= 0.0) {
-            discard_fragment();
+            return float4(0.0);
         }
     }
     return float4(sombrear(g0, uniforms, scene, textura, muestreoEscena), cobertura);
 }
+
+fragment float4 fs_malla(MallaFragmentoIn in [[stage_in]],
+                         constant Uniforms &uniforms [[buffer(1)]],
+                         constant SceneUniforms &scene [[buffer(2)]],
+                         constant MallaUniforms &m [[buffer(3)]],
+                         texture2d<float> textura [[texture(0)]],
+                         texture2d<float> distanciaC [[texture(1)]]) {
+    float4 color = colorMalla(in, uniforms, scene, m, textura, distanciaC);
+    if (color.a <= 0.0) {
+        discard_fragment();
+    }
+    return color;
+}
 // lp< fs-malla
+
+// lp> fs-malla-original
+/// La profundidad de la oclusión original: la misma cuenta que
+/// `profundidadNormalizada` de `Core/Oclusion.swift` (ahí están las pruebas).
+static float profundidadNormalizada(float d, float dMin, float dMax) {
+    return 0.001 + 0.998 * saturate((d - dMin) / max(dMax - dMin, 1e-6));
+}
+
+/// Lo que devuelve `fs_malla_original`: el color y, además, la profundidad.
+struct MallaConProfundidad {
+    float4 color [[color(0)]];
+    /// `[[depth(any)]]`: el fragment shader escribe la profundidad en vez de
+    /// la que interpoló el rasterizador. Cuesta algo: la GPU ya no puede
+    /// descartar fragmentos tapados **antes** de correr el shader (early-z),
+    /// porque no sabe la profundidad hasta que el shader termina. Por eso es
+    /// un pipeline aparte y la oclusión física no lo paga.
+    float profundidad [[depth(any)]];
+};
+
+/// Oclusión original (R30): igual que `fs_malla`, pero el z-buffer recibe
+/// la distancia del punto **en G0** (antes de invertir), normalizada. Así
+/// ordena como la escena: lo que estaba más cerca de C gana, aunque en G1
+/// haya quedado más lejos.
+///
+/// Por qué la distancia a C y no la z del visor: a lo largo de un rayo de C
+/// la distancia ordena exactamente como la escena. Y como H deja fijo cada
+/// rayo, dos puntos que el visor ve en el mismo píxel casi siempre vienen de
+/// rayos de C cercanos, donde ese orden es el que importa.
+fragment MallaConProfundidad fs_malla_original(MallaFragmentoIn in [[stage_in]],
+                                               constant Uniforms &uniforms [[buffer(1)]],
+                                               constant SceneUniforms &scene [[buffer(2)]],
+                                               constant MallaUniforms &m [[buffer(3)]],
+                                               texture2d<float> textura [[texture(0)]],
+                                               texture2d<float> distanciaC [[texture(1)]]) {
+    float4 color = colorMalla(in, uniforms, scene, m, textura, distanciaC);
+    if (color.a <= 0.0) {
+        discard_fragment();
+    }
+    MallaConProfundidad out;
+    out.color = color;
+    out.profundidad = profundidadNormalizada(distance(in.g0, m.centroC.xyz), m.dMin, m.dMax);
+    return out;
+}
+// lp< fs-malla-original
 
 // MARK: - Líneas del modo debug (R18)
 

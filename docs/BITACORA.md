@@ -1295,6 +1295,61 @@ convence, comparar con `--cabeza-sin-invertir`.
 
 ---
 
+## R30 — Oclusión original (v0.6)
+
+**Qué.** Santiago notó en v0.4 que en el cubo, la cara y la esfera "el plano
+del suelo o de la pared tapan la figura". Es la inversión: lo lejano (el
+piso) queda más cerca del visor que lo cercano (el cubo). Una pieza física
+haría lo mismo. La idea de Santiago (requisitos v0.6, que él escribió como
+"v0.4" sobre la base de v0.3): que el z-buffer use la profundidad de la
+**escena** y no la de la pieza. En el inspector, sección **Oclusión**:
+Física / Original.
+
+**Cómo**
+
+- `Core/Oclusion.swift`: el `enum Oclusion` y `profundidadNormalizada`
+  (`0.001 + 0.998 · saturate((d − dMin)/(dMax − dMin))`), con pruebas:
+  monótona, siempre en (0, 1), extremos en los márgenes y sin dividir por
+  cero con un rango vacío.
+- `fs_malla_original` (Shaders.metal) devuelve un struct con
+  `[[color(0)]]` y `[[depth(any)]]`: el color de siempre y, como
+  profundidad, la distancia a C del punto **de G0** (`in.g0`, que la malla
+  ya trae interpolado bien), normalizada con el rango de las fotos.
+- **`[[depth(any)]]` y el early-z.** Normalmente la GPU prueba la
+  profundidad *antes* de correr el fragment shader y se salta los
+  fragmentos tapados (early-z). Si el shader escribe la profundidad, la GPU
+  no la conoce hasta que el shader termina: tiene que correrlo siempre.
+  Por eso la oclusión original es **otro pipeline** y la física sigue con
+  `fs_malla` tal cual: no paga ese costo y queda idéntica a v0.5.
+  `PiezaMalla` pasó de `enum` con funciones estáticas a una clase que
+  guarda los dos pipelines (una tabla `Oclusion → pipeline`).
+- `MallaUniforms` gana `dMin` y `dMax`: de 224 a 240 bytes, los dos lados
+  en el mismo commit, con `static_assert` en Metal y `assert` en Swift.
+- `colorMalla` es lo común a los dos fragment shaders (sombrear y medir
+  qué fracción ve C); cada uno decide si descarta.
+
+**Qué se ve** (cubo, órbita 25°): con Física el piso invertido corta el
+cubo en diagonal; con Original el cubo queda entero por delante.
+
+| Física | Original |
+|---|---|
+| ![física](img/r30-oclusion-fisica.png) | ![original](img/r30-oclusion-original.png) |
+
+θ, θ′, el medidor y las guías no cambian al alternar: son geometría, no
+dibujo.
+
+**Observación (R17.8 del documento).** El documento preveía que con la
+rejilla las paredes entre objetos interpolarían `d` y quedarían a una
+profundidad intermedia. En la malla no hay paredes: cada fragmento calcula
+su propia `d` desde su punto de G0, así que la profundidad es exacta.
+Lo que sí se nota es la autoprueba desde C: con Física la diferencia con la
+foto es 1.29/255 y con Original 0.03/255. En los bordes del cubo, el PCF
+deja medio visibles a la vez el borde del cubo y el piso de al lado; con
+Física gana el piso (en G1 está delante), con Original el cubo, como en la
+foto.
+
+---
+
 ## Desviaciones
 
 - **R4.5 compara solo el interior de la imagen.** Contando todos los píxeles
@@ -1434,6 +1489,20 @@ convence, comparar con `--cabeza-sin-invertir`.
   funcionaría con la ventana Experimento al frente. ⌘R está en el menú
   Experimento y funciona con cualquier ventana al frente (durante la prueba,
   al frente está el visor).
+
+### v0.6
+
+- **El documento de v0.6 se escribió sobre v0.3** (rejilla y `fs_pieza`).
+  Se implementó sobre la malla G1 de v0.4/v0.5, que es la pieza de hoy. La
+  tabla de correspondencias está al principio de
+  `docs/reverspective-lab-requisitos-v0.6.md`.
+- **R16 del documento (escena piso + cubo): no se creó otra escena.**
+  `cubo` (v0.4) ya es un cubo sobre un piso, y la escena por defecto sigue
+  siendo la del experimento.
+- **R30: sin `dOriginal` por vértice ni `in.position.z`.** La malla trae su
+  punto de G0 por fragmento; la oclusión física usa su propio pipeline sin
+  escribir profundidad (más rápido e idéntico a v0.5), en vez de devolver
+  `in.position.z`.
 
 ## Cómo correr la demo
 

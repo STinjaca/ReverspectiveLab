@@ -223,6 +223,7 @@ final class EstadoVisor {
     ///   (θ = 10°);
     /// - `--espacio 1/z`: arranca invirtiendo en 1/z (el texto de
     ///   `EspacioInversion`);
+    /// - `--oclusion original`: arranca con la oclusión original (R30);
     /// - `--seguir-cabeza`: arranca siguiendo la cabeza con la webcam (R28);
     /// - `--cabeza-sin-invertir`: la cabeza mueve el visor al mismo lado
     ///   también en la pieza (R29), para comparar;
@@ -242,6 +243,11 @@ final class EstadoVisor {
         // Las demostraciones de v0.4 que salieron del panel en v0.5 (R24).
         if argumentos.contains("--sin-correccion-q") { opcionesMalla.correccionQ = false }
         if argumentos.contains("--sin-visibilidad") { opcionesMalla.soloLoQueVeC = false }
+        if let o = valor("--oclusion"), let oclusion = Oclusion.allCases.first(where: {
+            $0.rawValue.folding(options: .diacriticInsensitive, locale: nil).lowercased() == o.lowercased()
+        }) {
+            opcionesMalla.oclusion = oclusion
+        }
         if argumentos.contains("--sin-mipmaps") { mipmapsFoto = false }
         if let s = valor("--s").flatMap(Float.init) { parametros.s = min(max(s, -1), 1) }
         if valor("--debug") == "todo" { capasDebug = Set(CapaDebug.allCases) }

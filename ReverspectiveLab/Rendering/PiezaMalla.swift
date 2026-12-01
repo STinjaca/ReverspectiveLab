@@ -14,8 +14,8 @@ import simd
 // lp> malla-uniforms-swift
 /// Espejo de `MallaUniforms` de Shaders.metal (buffer 3). Medido con
 /// `MemoryLayout`: tres matrices (192 bytes), `centroC` en el 192, los
-/// cuatro campos de 4 bytes en el 208 y stride 224. El shader tiene un
-/// `static_assert` con el mismo 224.
+/// campos de 4 bytes desde el 208 y stride 240. El shader tiene un
+/// `static_assert` con el mismo 240.
 struct MallaUniforms {
     var homografia: simd_float4x4
     var vistaProyeccion: simd_float4x4
@@ -27,7 +27,11 @@ struct MallaUniforms {
     var correccionQ: UInt32
     var visibilidad: UInt32
     var margen: Float
-    var relleno: Float = 0
+    /// El rango de distancias a C de todo lo que se dibuja, para la
+    /// profundidad de la oclusión original (R30).
+    var dMin: Float
+    var dMax: Float
+    var relleno: (Float, Float, Float) = (0, 0, 0)
 }
 // lp< malla-uniforms-swift
 
@@ -40,9 +44,21 @@ struct OpcionesMalla: Equatable {
     /// Descartar lo que C no ve. Apagarlo muestra qué pasa si se transforma
     /// también la geometría escondida.
     var soloLoQueVeC = true
+    /// Qué profundidad usa el z-buffer (R30).
+    var oclusion: Oclusion = .fisica
 }
 
-enum PiezaMalla {
+/// Lo que dice qué ve C, para el filtro de visibilidad: la foto de
+/// distancia y el rango de distancias de todo lo que se dibuja.
+struct VisibilidadC {
+    let distancia: MTLTexture
+    let rango: ClosedRange<Float>
+}
+
+/// La pieza como malla: los pipelines y cómo dibujarla. Una por destino
+/// (el visor con MSAA 4×, la autoprueba con 1 muestra), porque los
+/// pipelines llevan el número de muestras.
+final class PiezaMalla {
 
     /// Tolerancia al comparar con la foto de distancia: 2 %. La foto guarda
     /// la distancia del centro de cada píxel; un punto del mismo píxel puede
@@ -51,12 +67,27 @@ enum PiezaMalla {
     /// está mucho más atrás.
     static let margenVisibilidad: Float = 0.02
 
+    /// Un pipeline por oclusión: la original escribe la profundidad desde el
+    /// fragment shader y la física no (así no pierde el early-z).
+    private let pipelines: [Oclusion: MTLRenderPipelineState]
+
+    init(device: MTLDevice, library: MTLLibrary, formatoColor: MTLPixelFormat,
+         formatoProfundidad: MTLPixelFormat, muestras: Int) {
+        assert(MemoryLayout<MallaUniforms>.stride == 240, "MallaUniforms no coincide con Shaders.metal")
+        let fragmentos: [Oclusion: String] = [.fisica: "fs_malla", .original: "fs_malla_original"]
+        pipelines = fragmentos.mapValues { fragmento in
+            Self.crearPipeline(device: device, library: library, fragmento: fragmento, formatoColor: formatoColor,
+                               formatoProfundidad: formatoProfundidad, muestras: muestras)
+        }
+    }
+
     // lp> malla-pipeline
-    /// Pipeline de la malla: `vs_malla` + `fs_malla`, con el mismo formato
-    /// de vértices de la escena (son las mismas mallas).
+    /// Pipeline de la malla: `vs_malla` + el fragment shader de la
+    /// oclusión, con el mismo formato de vértices de la escena (son las
+    /// mismas mallas).
     ///
-    /// **Alpha-to-coverage (R25.1).** `fs_malla` devuelve en el alfa qué
-    /// fracción del punto ve C. Con `isAlphaToCoverageEnabled` la GPU no
+    /// **Alpha-to-coverage (R25.1).** El fragment shader devuelve en el alfa
+    /// qué fracción del punto ve C. Con `isAlphaToCoverageEnabled` la GPU no
     /// mezcla ese alfa: lo convierte en cuántas de las muestras del MSAA
     /// (4 en el visor) pinta el fragmento. Así el borde de visibilidad sale
     /// suavizado como cualquier borde de triángulo, sin ordenar los objetos
@@ -66,12 +97,13 @@ enum PiezaMalla {
     /// `isAlphaToOneEnabled`: las muestras que sí se pintan guardan alfa 1.
     /// Si no, el alfa < 1 llegaría a la imagen final y la ventana se
     /// trasluciría en el borde.
-    static func crearPipeline(device: MTLDevice, library: MTLLibrary, formatoColor: MTLPixelFormat,
-                              formatoProfundidad: MTLPixelFormat, muestras: Int) -> MTLRenderPipelineState {
+    private static func crearPipeline(device: MTLDevice, library: MTLLibrary, fragmento: String,
+                                      formatoColor: MTLPixelFormat, formatoProfundidad: MTLPixelFormat,
+                                      muestras: Int) -> MTLRenderPipelineState {
         let desc = MTLRenderPipelineDescriptor()
-        desc.label = "Pieza (malla)"
+        desc.label = "Pieza (malla, \(fragmento))"
         desc.vertexFunction = library.makeFunction(name: "vs_malla")
-        desc.fragmentFunction = library.makeFunction(name: "fs_malla")
+        desc.fragmentFunction = library.makeFunction(name: fragmento)
         desc.vertexDescriptor = VertexLayout.metal
         desc.colorAttachments[0].pixelFormat = formatoColor
         desc.depthAttachmentPixelFormat = formatoProfundidad
@@ -92,11 +124,14 @@ enum PiezaMalla {
     /// y malla que la escena. Lo único nuevo va en el buffer 3 (subido antes
     /// de cada objeto, con su homografía) y en la textura 1 (la foto de
     /// distancia).
-    static func dibujar(encoder: MTLRenderCommandEncoder, pipeline: MTLRenderPipelineState,
-                        escena: Escena, homografiaDe: (ObjetoEscena) -> Homografia,
-                        vistaProyeccion: simd_float4x4, fotos: FotosC, opciones: OpcionesMalla) {
+    ///
+    /// El depth state lo pone quien llama (`.less` con escritura, como la
+    /// escena): las dos oclusiones lo usan igual; solo cambia qué
+    /// profundidad llega.
+    func dibujar(encoder: MTLRenderCommandEncoder, escena: Escena, homografiaDe: (ObjetoEscena) -> Homografia,
+                 vistaProyeccion: simd_float4x4, visibilidad: VisibilidadC, opciones: OpcionesMalla) {
         encoder.pushDebugGroup("Pieza (malla)")
-        encoder.setRenderPipelineState(pipeline)
+        encoder.setRenderPipelineState(pipelines[opciones.oclusion]!)
         // H puede voltear el sentido de los triángulos vistos desde el visor.
         encoder.setCullMode(.none)
 
@@ -112,8 +147,9 @@ enum PiezaMalla {
                               centroC: SIMD4<Float>(camaraC.posicion, 1),
                               correccionQ: opciones.correccionQ ? 1 : 0,
                               visibilidad: opciones.soloLoQueVeC ? 1 : 0,
-                              margen: margenVisibilidad)
-        encoder.setFragmentTexture(fotos.distancia, index: 1)
+                              margen: Self.margenVisibilidad,
+                              dMin: visibilidad.rango.lowerBound, dMax: visibilidad.rango.upperBound)
+        encoder.setFragmentTexture(visibilidad.distancia, index: 1)
 
         escena.dibujarObjetos(encoder: encoder, viewProjection: vistaProyeccion) { objeto in
             u.homografia = homografiaDe(objeto).matriz

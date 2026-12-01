@@ -1,6 +1,6 @@
 //  PanelControl.swift — ReverspectiveLab
-//  El inspector (la columna derecha), en tres secciones: Inversión, Medidor
-//  y Capas. Desde v0.5 solo tiene lo que se usa de verdad (R24); las
+//  El inspector (la columna derecha), en cuatro secciones: Inversión,
+//  Oclusión (v0.6), Medidor y Capas. Desde v0.5 solo tiene lo que se usa de verdad (R24); las
 //  demostraciones de hitos pasados quedaron como argumentos de lanzamiento,
 //  y la autoprueba en "Ayuda → Autoprueba…".
 //
@@ -25,6 +25,7 @@ struct PanelControl: View {
     var body: some View {
         Form {
             inversion
+            oclusion
             medidor
             capas
         }
@@ -66,6 +67,29 @@ struct PanelControl: View {
         return "Desde C la imagen no cambia: orbita para ver la pieza."
             + (propios.isEmpty ? "" : " s propio: " + propios.joined(separator: ", ") + ".")
     }
+
+    // MARK: - Oclusión
+
+    // lp> panel-oclusion
+    /// Quién tapa a quién en la pieza (R30). Cambiarla no mueve la
+    /// geometría: θ, θ′ y el medidor quedan igual; solo cambia el dibujo.
+    private var oclusion: some View {
+        Section {
+            Picker("Oclusión", selection: $estado.opcionesMalla.oclusion) {
+                ForEach(Oclusion.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .help("Física: como una pieza real, lo invertido puede tapar. Original: el z-buffer usa la distancia de la escena, y lo que estaba más cerca de C siempre gana.")
+        } header: {
+            Text("Oclusión")
+        } footer: {
+            Text(estado.opcionesMalla.oclusion == .fisica
+                 ? "Como una pieza construida: desde un lado, el piso puede tapar al cubo."
+                 : "Solo en pantalla: gana lo que estaba más cerca de C en la escena.")
+        }
+        .disabled(estado.modo != .malla)
+    }
+    // lp< panel-oclusion
 
     // MARK: - Medidor
 
