@@ -1467,6 +1467,40 @@ lo escondido queda detrás de lo visible y no se filtra encima.
 
 ---
 
+## R33 — Cierre de v0.6
+
+- Documento literate: capítulo nuevo "Oclusión original y capas (v0.6)",
+  con el argumento de por qué las capas no pueden existir en una pieza
+  física y los fragmentos `profundidad-normalizada`, `fs-malla-original`,
+  `fs-hueco` y `autoprueba-capas`. Compila con `docs/literate/compilar.sh`.
+- README: sección de v0.6 con las cuatro capturas, la cabeza que traslada
+  (R29) y los argumentos nuevos.
+- Verificación final: `xcodebuild clean build` en Debug y Release sin
+  advertencias, `swift test` con 92 pruebas, y la autoprueba en **12/12**
+  en las seis escenas (prueba, pasillo, cubo, calle, esfera, cara), sin
+  errores de la validación de Metal. Los chequeos nuevos: la malla desde C
+  con oclusión original, con original y capas, y "menos huecos con capas".
+
+**Tags.** v0.5 sigue sin tag. Después de probar a mano (la cámara en vivo
+y la demo de abajo), en este orden:
+
+```sh
+git tag -a v0.5.0 0692e6a -m "v0.5: interfaz recortada, bordes, estrategias por objeto, experimento y cabeza
+
+R24 interfaz recortada · R25 bordes (PCF bilineal + alpha-to-coverage)
+R26 una homografía por objeto · R27 respuestas.txt (⌘E, ⌘R)
+R28 seguir la cabeza con la webcam · R29 la cabeza traslada, y en la pieza al revés
+Desviaciones en docs/BITACORA.md (v0.5)."
+
+git tag -a v0.6.0 -m "v0.6: oclusión y huecos
+
+R30 oclusión original (profundidad de G0) · R31 ver y medir huecos
+R32 capas por objeto (solo con oclusión original) · R33 cierre
+Implementado sobre la malla G1; desviaciones en docs/BITACORA.md (v0.6)."
+```
+
+---
+
 ## Desviaciones
 
 - **R4.5 compara solo el interior de la imagen.** Contando todos los píxeles
@@ -1628,6 +1662,22 @@ lo escondido queda detrás de lo visible y no se filtra encima.
   su propia foto en el filtro de visibilidad.
 
 ## Cómo correr la demo
+
+### v0.6 (oclusión y huecos)
+
+1. Escena **Cubo de esquina**, vista **Pieza** (⌘2). Ir a C (⌘0): igual que
+   la escena.
+2. Orbitar unos 25° con Oclusión **Física**: el piso invertido corta el
+   cubo.
+3. **Original**: el cubo queda entero delante. θ, θ′ y la curva no cambian.
+4. **Ver huecos**: el piso que el cubo le tapaba a C, en magenta; **Medir**
+   da el %. Orbitar más y medir otra vez: crece.
+5. **Capas por objeto**: el magenta se vuelve piso; Medir baja a ~0 %.
+   Volver a Física apaga las capas.
+6. Lo mismo en la esfera (la pared detrás) y en la calle (quedan en
+   magenta las caras laterales de los edificios).
+
+O directo: `--escena cubo --vista pieza --orbita 25 --oclusion original --huecos --capas`.
 
 ### v0.4 (G0 → G1)
 
