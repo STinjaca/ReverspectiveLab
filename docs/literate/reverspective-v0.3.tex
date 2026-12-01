@@ -1236,6 +1236,76 @@ La autoprueba nueva, en el \codigo{Renderer} (solo en Debug):
 \fragmento{autoprueba-1z}
 
 % ======================================================================
+\chapter{Oclusión original y capas (v0.6)}
+\label{cap:oclusion}
+
+Este capítulo se agregó en v0.6 y ya no describe la rejilla de v0.3: desde
+v0.4 la pieza es la \textbf{malla G1}, la malla de la escena transformada
+por la homografía en el vertex shader. Las ideas son las mismas que pedía el
+documento de requisitos; cambia dónde viven.
+
+\section{La inversión reordena cada rayo}
+
+La homografía deja fijo cada rayo que sale de C, pero invierte el orden a lo
+largo de él: con $s = 1$, lo que estaba lejos (el piso) queda cerca y lo que
+estaba cerca (el cubo) queda lejos. Desde C no se nota. Desde otro ángulo,
+el visor ve el piso invertido \emph{delante} del cubo y el z-buffer, que
+compara la profundidad de G1, deja que el piso lo tape. Es lo que haría una
+pieza construida.
+
+\section{Oclusión original: la profundidad de la escena}
+
+La idea de Santiago: que el z-buffer compare la profundidad \emph{de la
+escena}. La malla ya trae, por fragmento, su punto de G0 (lo necesita para
+la textura y para la visibilidad); su distancia a C, normalizada, es la
+profundidad que escribe el fragment shader:
+
+\fragmento{profundidad-normalizada}
+
+\fragmento{fs-malla-original}
+
+Escribir la profundidad desde el shader (\codigo{[[depth(any)]]}) apaga el
+\emph{early-z}: la GPU ya no puede saltarse los fragmentos tapados antes de
+correr el shader, porque no conoce la profundidad hasta el final. Por eso la
+oclusión física sigue en su propio pipeline y no paga ese costo.
+
+\section{Huecos}
+
+Al moverse se ve lo que C nunca vio. La malla lo descarta y queda el fondo.
+Para verlo, una pasada previa pinta de magenta toda la geometría que cae
+dentro de la foto de C, sin probar ni escribir profundidad; la pieza pinta
+encima lo que C sí vio, y el magenta que sobrevive es el hueco:
+
+\fragmento{fs-hueco}
+
+\section{Capas: por qué no pueden existir en una pieza física}
+
+Una capa es la foto de distancia de un objeto solo. Si cada objeto se
+compara con la suya, el piso que el cubo le tapa a C pasa el filtro de
+visibilidad y rellena el hueco con piso de verdad.
+
+El argumento de por qué esto es solo de pantalla: tome un rayo de C que
+toca primero el cubo, a distancia $d_1$, y detrás el piso, a $d_2 > d_1$.
+La inversión es monótona \emph{decreciente} en el rayo, así que en G1 el
+piso queda en $d_2' < d_1'$: más cerca de C que el cubo. En una pieza
+física, mirando desde C por ese rayo, se vería el piso y no el cubo: la
+pieza ya no reproduciría la foto. Con la oclusión original el z-buffer
+compara $d_1 < d_2$ y gana el cubo, como en la escena. Por eso las capas
+solo se habilitan con la oclusión original:
+
+\fragmento{autoprueba-capas}
+
+\begin{comprobar}
+\begin{itemize}
+  \item Desde C, con oclusión original y capas, la malla es la foto de
+    color (0.03/255 en el cubo, 0.00/255 en la calle).
+  \item A $20^\circ$, los huecos bajan de 3.1\,\% a 0.0\,\% en el cubo, de
+    7.8\,\% a 0.0\,\% en la esfera y de 10.9\,\% a 0.2\,\% en la calle. Lo
+    que queda son caras que C no ve ni con el objeto solo.
+\end{itemize}
+\end{comprobar}
+
+% ======================================================================
 \chapter{Decisiones y desviaciones}
 \label{cap:decisiones}
 

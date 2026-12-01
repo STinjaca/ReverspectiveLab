@@ -11,6 +11,28 @@ geometría con el ángulo al que la gente reporta que la ilusión se rompe.
 
 ![El pasillo texturizado visto desde C](docs/img/pasillo-desde-c.png)
 
+## Qué hay de nuevo en v0.6: oclusión y huecos
+
+La inversión reordena la profundidad: desde un lado, el piso invertido tapa
+al cubo, como en una pieza construida. En el inspector, sección
+**Oclusión**:
+
+- **Física / Original:** con Original, el z-buffer usa la distancia de la
+  escena (G0) y no la de la pieza (G1): lo que estaba más cerca de C gana.
+- **Ver huecos** y **Medir:** en magenta, lo que el visor ve y C nunca vio;
+  el % de la pieza en pantalla que es hueco.
+- **Capas por objeto** (solo con Original): cada objeto se compara con su
+  propia foto, y lo que otro objeto le tapaba a C (el piso debajo del cubo)
+  rellena el hueco con geometría de verdad.
+
+| Física | Original | Huecos | Con capas |
+|---|---|---|---|
+| ![física](docs/img/r30-oclusion-fisica.png) | ![original](docs/img/r30-oclusion-original.png) | ![huecos](docs/img/r31-huecos-esfera.png) | ![capas](docs/img/r32-capas-esfera.png) |
+
+Además, desde v0.5 la webcam **traslada** el visor (paralelo a la pieza, sin
+girar) en vez de orbitarlo, y en la vista Pieza lo mueve al lado contrario
+(R29).
+
 ## Qué hay de nuevo en v0.4: G0 → G1
 
 La inversión global en 1/z es una **homografía 3D**: una sola matriz 4×4
@@ -88,7 +110,10 @@ open path/to/ReverspectiveLab.app --args --escena prueba
 Otros argumentos, útiles para capturas repetibles: `--vista pieza`,
 `--orbita 10` (grados alrededor de P), `--s 0.5` (de −1 a 1), `--debug todo`
 (todas las capas), `--fotos` (las fotos de C en el visor) y
-`--seguir-cabeza` (arranca siguiendo la cabeza con la webcam).
+`--seguir-cabeza` (arranca siguiendo la cabeza con la webcam),
+`--cabeza-simulada 10` (el visor donde lo dejaría una cabeza a 10°, sin
+cámara), `--cabeza-sin-invertir`, `--oclusion original`, `--huecos` y
+`--capas`.
 
 Lo que salió del panel en v0.5 sigue disponible como argumento, para
 comparar: `--vista foto` (la pieza de v0.3, con la foto pegada sobre la
@@ -113,7 +138,7 @@ swift test
 ```
 
 O abrir `ReverspectiveLab.xcodeproj` en Xcode y correr (⌘R). En Debug, la
-consola muestra la autoprueba de arranque (9 chequeos); el inspector también
+consola muestra la autoprueba de arranque (12 chequeos); el inspector también
 la muestra, en "Diagnóstico".
 
 ```sh
@@ -130,16 +155,19 @@ docs/literate/compilar.sh
 - **Barra de herramientas:** la escena; la vista (⌘1 Escena, ⌘2 Pieza);
   Ir a C (⌘0); reiniciar la órbita; Fotos de C (⇧⌘F); Seguir cabeza (⇧⌘C)
   y Centrar (⌥⌘C); inspector (⌥⌘I).
-- **Seguir cabeza (webcam):** el visor orbita con tu cabeza (θ del visor =
-  θ de la cabeza). La primera vez macOS pide permiso para la cámara. Al
-  encontrar la cara se centra solo; **Centrar** vuelve a tomar tu posición
-  como θ = 0. Mientras sigue, la cabeza manda en la órbita (el zoom del
-  trackpad sigue funcionando). Sin permiso o sin cámara, el indicador lo
-  dice y la app sigue con el trackpad.
+- **Seguir cabeza (webcam):** el visor se traslada con tu cabeza,
+  paralelo a la pieza y sin girar: la pantalla es una ventana. En Escena va
+  al mismo lado que tú; en Pieza, al contrario (así el muro de tu lado se
+  sigue viendo de canto). La primera vez macOS pide permiso para la cámara.
+  Al encontrar la cara se centra solo; **Centrar** vuelve a tomar tu
+  posición como θ = 0. Un gesto del trackpad manda hasta el próximo cuadro
+  de la cámara (el zoom sigue funcionando). Sin permiso o sin cámara, el
+  indicador lo dice y la app sigue con el trackpad.
 - **Sobre el visor:** θ (dónde está el visor), θ′ (dónde "cree" estar) y si
   la ilusión se sostiene.
-- **Inspector:** Inversión (`s`), Medidor de ilusión (error, θ_max, umbral y
-  curva) y Capas (G0, G1 y sus fugas, planos, rayos de C).
+- **Inspector:** Inversión (`s`), Oclusión (física u original, huecos,
+  capas por objeto), Medidor de ilusión (error, θ_max, umbral y curva) y
+  Capas (G0, G1 y sus fugas, planos, rayos de C).
 - **Experimento** (⌘E) y **Registrar ruptura** (⌘R): anotan en
   `respuestas.txt` dónde dijo una persona que se rompió la ilusión, al lado
   del θ_max que predice el medidor. Protocolo en la bitácora (R27).
