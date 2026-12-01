@@ -49,6 +49,42 @@ enum MedidorIlusion {
     }
     // lp< visor-orbitado
 
+    // lp> visor-trasladado
+    /// Un visor que se movió paralelo a la pieza (R29): en la ventana
+    /// perpendicular al eje de C que pasa por P, corrido lo que hace falta
+    /// para ver P con ángulo `theta` (y `phi`) y a la misma profundidad que
+    /// C, mirando a través de la ventana. Es lo que hace el visor de la app
+    /// al seguir la cabeza.
+    ///
+    /// θ = atan(x / D): con D = |C − P|, el ojo está a x = D·tan θ.
+    static func visorTrasladado(camaraC: Camara, p: SIMD3<Float>, theta: Float, phi: Float = 0) -> Camara {
+        let profundidad = simd_distance(camaraC.posicion, p)
+        var visor = Camara(posicion: camaraC.posicion, objetivo: p, fovGrados: camaraC.fovGrados)
+        visor.mirarPor(Ventana.frente(a: visor, centro: p, profundidad: profundidad), profundidad: profundidad,
+                       x: profundidad * tan(theta * .pi / 180), y: profundidad * tan(phi * .pi / 180))
+        return visor
+    }
+    // lp< visor-trasladado
+
+    // lp> trayectoria
+    /// Cómo se mueve el visor de un θ a otro: el barrido del medidor tiene
+    /// que recorrer el mismo camino que la persona.
+    enum Trayectoria: String, CaseIterable {
+        /// Girando alrededor de P y mirándolo (el trackpad).
+        case orbita
+        /// Caminando paralelo a la pieza, sin girar (la cabeza, R29).
+        case traslacion
+
+        /// El visor en `theta` (y `phi`) grados por este camino.
+        func visor(camaraC: Camara, p: SIMD3<Float>, theta: Float, phi: Float = 0) -> Camara {
+            switch self {
+            case .orbita:     MedidorIlusion.visorOrbitado(camaraC: camaraC, p: p, theta: theta, phi: phi)
+            case .traslacion: MedidorIlusion.visorTrasladado(camaraC: camaraC, p: p, theta: theta, phi: phi)
+            }
+        }
+    }
+    // lp< trayectoria
+
     // lp> medir
     /// Mide la ilusión para un visor dado.
     ///
@@ -100,19 +136,22 @@ enum MedidorIlusion {
     }
     // lp< medir
 
-    /// Mide en una órbita horizontal de θ = −rango…rango grados, cada `paso`.
+    /// Mide de θ = −rango…rango grados, cada `paso`, por la `trayectoria`
+    /// (por defecto la órbita horizontal).
     static func barrido(homografia: Homografia, muestras: [SIMD3<Float>], camaraC: Camara,
-                        p: SIMD3<Float>, rango: Float = 30, paso: Float = 1) -> [MedicionIlusion] {
+                        p: SIMD3<Float>, rango: Float = 30, paso: Float = 1,
+                        trayectoria: Trayectoria = .orbita) -> [MedicionIlusion] {
         barrido(transformar: { homografia.q($0) > 1e-3 ? homografia.aplicar($0) : nil },
-                muestras: muestras, camaraC: camaraC, p: p, rango: rango, paso: paso)
+                muestras: muestras, camaraC: camaraC, p: p, rango: rango, paso: paso, trayectoria: trayectoria)
     }
 
     /// El barrido con cualquier G0 → G1 por punto (ver `medir(transformar:…)`).
     static func barrido(transformar: (SIMD3<Float>) -> SIMD3<Float>?, muestras: [SIMD3<Float>],
-                        camaraC: Camara, p: SIMD3<Float>, rango: Float = 30, paso: Float = 1) -> [MedicionIlusion] {
+                        camaraC: Camara, p: SIMD3<Float>, rango: Float = 30, paso: Float = 1,
+                        trayectoria: Trayectoria = .orbita) -> [MedicionIlusion] {
         stride(from: -rango, through: rango, by: paso).map { theta in
             medir(transformar: transformar, muestras: muestras, camaraC: camaraC, p: p,
-                  visor: visorOrbitado(camaraC: camaraC, p: p, theta: theta))
+                  visor: trayectoria.visor(camaraC: camaraC, p: p, theta: theta))
         }
     }
 

@@ -15,6 +15,23 @@ enum ModoVista {
     case pieza
     /// La malla original transformada por la homografía (G0 → G1, v0.4).
     case malla
+
+    // lp> signo-cabeza
+    /// Hacia dónde mueve la cabeza al visor en esta vista (R29): `+1`, al
+    /// mismo lado; `−1`, al contrario.
+    ///
+    /// Lo que se busca es que la persona vea lo que esperaría de la escena
+    /// de verdad: a la izquierda de un pasillo, el muro izquierdo se ve más
+    /// chico (de canto). En la escena (G0) eso pasa moviendo el visor con la
+    /// cabeza. En la pieza (G1) la profundidad está al revés, así que el
+    /// visor va al lado contrario. Es una tabla: una vista nueva es un caso.
+    var signoCabeza: Float {
+        switch self {
+        case .escena:        1
+        case .pieza, .malla: -1
+        }
+    }
+    // lp< signo-cabeza
 }
 
 /// `@Observable` hace que SwiftUI se entere sola de los cambios: cada vista
@@ -76,35 +93,54 @@ final class EstadoVisor {
     var seguirCabeza = false {
         didSet {
             guard seguirCabeza != oldValue else { return }
-            if seguirCabeza { seguidor.empezar() } else { seguidor.detener() }
+            if seguirCabeza {
+                seguidor.empezar()
+            } else {
+                seguidor.detener()
+                reiniciarOrbita()      // de la ventana a la órbita, sin saltos raros
+            }
         }
     }
+    /// Invertir el movimiento en la pieza (`ModoVista.signoCabeza`). Se puede
+    /// apagar con `--cabeza-sin-invertir`, para comparar las dos opciones en
+    /// la prueba con personas.
+    var invertirCabezaEnPieza = true
+    /// Cómo se mueve el visor, y por tanto por dónde barre el medidor: con
+    /// la cabeza, paralelo a la pieza; con el trackpad, en órbita.
+    var trayectoria: MedidorIlusion.Trayectoria { seguirCabeza ? .traslacion : .orbita }
     /// La webcam y la detección de la cara. Es `@Observable`: quien lee
     /// `estadoCamara` se entera de sus cambios.
     @ObservationIgnored let seguidor = SeguidorCabeza()
     /// En qué está la cámara, para la barra y el indicador.
     var estadoCamara: EstadoCamara { seguidor.estado }
 
-    /// Pone el visor en la órbita alrededor de P con esos ángulos (grados),
-    /// sin cambiar el radio (el zoom). θ y φ se miden desde C, igual que el
-    /// θ del indicador: con θ = φ = 0 el visor está en la línea de C.
+    // lp> trasladar-con-cabeza
+    /// Mueve el visor con la cabeza (R29): paralelo a la pieza, sin girar.
+    /// La pantalla es una ventana perpendicular al eje de C que pasa por P,
+    /// y el ojo se corre sobre ella lo que hace falta para ver P con los
+    /// ángulos de la cabeza (ganancia 1), al lado que dice la vista
+    /// (`ModoVista.signoCabeza`).
     ///
-    /// Reutiliza `MedidorIlusion.visorOrbitado` (la misma órbita que mide el
-    /// medidor) y después lo lleva al radio actual. Mirar a P deshace un
-    /// desplazamiento con el trackpad: con la cabeza, el centro es P.
-    func orbitarA(theta: Float, phi: Float) {
+    /// La profundidad es la que tenga el visor ahora (el zoom sigue
+    /// mandando), medida sobre el eje de C, que no cambia al trasladarse.
+    func trasladarA(theta: Float, phi: Float) {
         guard let c = camaraC else { return }
-        let radio = simd_distance(camaraVisor.posicion, puntoP)
-        let orbitado = MedidorIlusion.visorOrbitado(camaraC: c, p: puntoP, theta: theta, phi: phi)
-        camaraVisor.objetivo = puntoP
-        camaraVisor.posicion = puntoP + simd_normalize(orbitado.posicion - puntoP) * radio
+        let ejeC = simd_normalize(c.posicion - puntoP)
+        let profundidad = max(simd_dot(camaraVisor.posicion - puntoP, ejeC), 0.5)
+        let signo = invertirCabezaEnPieza ? modo.signoCabeza : 1
+        let ventana = Ventana.frente(a: Camara(posicion: c.posicion, objetivo: puntoP, fovGrados: c.fovGrados),
+                                     centro: puntoP, profundidad: profundidad)
+        camaraVisor.mirarPor(ventana, profundidad: profundidad,
+                             x: signo * profundidad * tan(theta * .pi / 180),
+                             y: signo * profundidad * tan(phi * .pi / 180))
     }
+    // lp< trasladar-con-cabeza
 
-    /// Conecta el seguidor con el visor: cada pose nueva lo orbita (ganancia
-    /// 1, θ del visor = θ de la cabeza), y un fallo apaga el interruptor.
+    /// Conecta el seguidor con el visor: cada pose nueva lo traslada, y un
+    /// fallo apaga el interruptor.
     private func conectarSeguidor() {
         seguidor.alMoverse = { [weak self] angulos in
-            self?.orbitarA(theta: Float(angulos.x), phi: Float(angulos.y))
+            self?.trasladarA(theta: Float(angulos.x), phi: Float(angulos.y))
         }
         seguidor.alFallar = { [weak self] in self?.seguirCabeza = false }
     }
@@ -187,7 +223,11 @@ final class EstadoVisor {
     ///   (θ = 10°);
     /// - `--espacio 1/z`: arranca invirtiendo en 1/z (el texto de
     ///   `EspacioInversion`);
-    /// - `--seguir-cabeza`: arranca siguiendo la cabeza con la webcam (R28).
+    /// - `--seguir-cabeza`: arranca siguiendo la cabeza con la webcam (R28);
+    /// - `--cabeza-sin-invertir`: la cabeza mueve el visor al mismo lado
+    ///   también en la pieza (R29), para comparar;
+    /// - `--cabeza-simulada 10`: pone el visor donde lo dejaría una cabeza
+    ///   a θ = 10°, sin cámara (para capturas y para revisar el signo).
     /// Se llama después de `preparar`, que deja el visor en C.
     private func aplicarArgumentos(_ argumentos: [String]) {
         func valor(_ nombre: String) -> String? {
@@ -219,7 +259,9 @@ final class EstadoVisor {
         if let grados = valor("--orbita").flatMap(Float.init) {
             camaraVisor.orbitar(yaw: grados * .pi / 180, pitch: 0)
         }
+        if argumentos.contains("--cabeza-sin-invertir") { invertirCabezaEnPieza = false }
         if argumentos.contains("--seguir-cabeza") { seguirCabeza = true }
+        if let grados = valor("--cabeza-simulada").flatMap(Float.init) { trasladarA(theta: grados, phi: 0) }
     }
 
     /// θ actual en grados, o `nil` antes de `preparar`. Se calcula al leerlo,
@@ -240,6 +282,7 @@ final class EstadoVisor {
     /// idéntica a la escena (θ = 0, y también la misma distancia).
     func irAC() {
         guard let c = camaraC else { return }
+        camaraVisor.ventana = nil
         camaraVisor.posicion = c.posicion
         camaraVisor.objetivo = puntoP
     }
@@ -249,6 +292,7 @@ final class EstadoVisor {
     func reiniciarOrbita() {
         guard let c = camaraC else { return }
         let radio = simd_distance(camaraVisor.posicion, puntoP)
+        camaraVisor.ventana = nil
         camaraVisor.objetivo = puntoP
         camaraVisor.posicion = puntoP + simd_normalize(c.posicion - puntoP) * radio
     }

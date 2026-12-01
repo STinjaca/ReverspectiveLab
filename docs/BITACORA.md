@@ -1231,6 +1231,70 @@ permiso (Ajustes del Sistema) para ver el aviso.
 
 ---
 
+## R29 — La cabeza traslada el visor, y en la pieza al revés (v0.5)
+
+**Qué pidió Santiago después de probar R28 con la cámara.**
+
+1. **El signo depende de la vista.** A la izquierda de un pasillo uno espera
+   ver más chico el muro izquierdo (lo ve de canto). En la escena (G0) eso
+   pasa si el visor va al mismo lado que la cabeza: como estaba. En la
+   pieza (G1) la profundidad está al revés, así que el visor tiene que ir al
+   lado **contrario**.
+2. **Trasladar, no orbitar.** El efecto se ve mejor cuando la persona camina
+   paralela a la pieza, sin girar. El visor se mueve en x e y y no rota.
+
+**Cómo**
+
+- `ModoVista.signoCabeza` es la tabla: escena `+1`; pieza (malla y foto)
+  `−1`. `--cabeza-sin-invertir` deja `+1` en todas, para comparar en la
+  prueba con personas.
+- **La pantalla es una ventana.** `Core/Camara.swift` gana `Ventana`: un
+  rectángulo fijo, perpendicular al eje de C y centrado en P, del tamaño
+  que ve el visor a su profundidad. Con ventana, la cámara mira
+  perpendicular a ella (no a su centro) y la proyección se **descentra**
+  (`matrix4x4Frustum`, off-axis): los bordes de la imagen son los del
+  rectángulo vistos desde el ojo, por semejanza de triángulos. Es la
+  "realidad virtual de pecera" (*fish-tank VR*): moverse cambia qué parte
+  del mundo cae en la ventana, pero la ventana no se mueve ni gira. Con el
+  ojo centrado da la misma imagen que la cámara de antes (prueba
+  `ventanaCentradaEsLaCamaraNormal`), así que encender el seguidor no salta.
+- `EstadoVisor.trasladarA(theta:phi:)` reemplaza a `orbitarA`: el ojo
+  queda a `x = signo · D · tan θ` y `y = signo · D · tan φ` sobre la
+  ventana, con D la profundidad actual del visor sobre el eje de C (el zoom
+  sigue mandando). La ganancia sigue siendo 1 en ángulo.
+- **El medidor recorre el mismo camino.** `MedidorIlusion.Trayectoria`
+  (órbita | traslación) y `visorTrasladado`. La curva y θ_max del panel
+  usan la traslación mientras se sigue la cabeza y la órbita con el
+  trackpad, así que la predicción que va a `respuestas.txt` corresponde a
+  cómo se movió la persona. θ es el ángulo del ojo visto desde P.
+- Un gesto del trackpad quita la ventana (orbitar con ella puesta
+  mezclaría dos cámaras). Apagar el seguidor vuelve a la órbita en θ = 0.
+- `--cabeza-simulada 10` pone el visor donde lo dejaría una cabeza a 10°,
+  sin cámara: sirve para capturas y para revisar el signo.
+
+**θ_max por los dos caminos** (s = 1, umbral 1°, consola de Debug):
+
+| Escena | Órbita | Traslación |
+|---|---|---|
+| pasillo | ±7° | ±8° |
+
+Trasladarse rompe un poco más tarde: a igual θ el ojo está más lejos de P
+(D / cos θ) y gira menos respecto a la pieza.
+
+**Qué se ve** (cabeza simulada a −12°, a la izquierda): en la escena el
+visor va a la izquierda y el muro izquierdo se ve de canto; en la pieza el
+visor va a la derecha (θ = +12° en el indicador) y el muro izquierdo
+también se ve más chico. Es lo que se pidió.
+
+**Ojo al registrar.** θ en `respuestas.txt` es el del **visor**, no el de la
+cabeza: en la pieza tienen signos contrarios. Así se compara con la
+predicción del medidor, que es del visor.
+
+**Pendiente (Santiago):** probarlo en vivo, y si el signo de la pieza no
+convence, comparar con `--cabeza-sin-invertir`.
+
+---
+
 ## Desviaciones
 
 - **R4.5 compara solo el interior de la imagen.** Contando todos los píxeles
@@ -1359,7 +1423,11 @@ permiso (Ajustes del Sistema) para ver el aviso.
   otra, θ queda escalado (ganancia distinta de 1), no con otro signo.
 - **R28: la cabeza pisa la órbita del trackpad** mientras hay cara (el zoom
   sigue). Ignorar los gestos de órbita pedía tocar el Renderer, que estaba
-  fuera de esta rama.
+  fuera de esta rama. Desde R29 un gesto quita la ventana y el próximo
+  cuadro de la cabeza la vuelve a poner.
+- **R29: la cabeza traslada en vez de orbitar, y en la pieza va al revés.**
+  Cambia lo que pedía R28 (orbitar con ganancia +1), después de probarlo
+  con la cámara. Detalle en la entrada de R29.
 
 - **R27.2: ⌘R en vez de la barra espaciadora.** La barra espaciadora como
   atajo de un botón se come los espacios del campo de notas, y solo
