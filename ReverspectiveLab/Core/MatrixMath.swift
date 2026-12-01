@@ -65,3 +65,24 @@ func matrix4x4LookAt(eye: SIMD3<Float>, center: SIMD3<Float>, up: SIMD3<Float>) 
         SIMD4<Float>(t.x, t.y, t.z, 1)
     ))
 }
+
+/// Matriz de proyección **descentrada** (off-axis): la pirámide de visión no
+/// es simétrica alrededor del eje de la cámara.
+///
+/// Hace falta cuando la pantalla es una ventana fija y el ojo se mueve
+/// paralelo a ella (R29): el ojo ya no está frente al centro de la ventana,
+/// así que los bordes de la imagen (`izquierda…arriba`, medidos sobre el
+/// near plane) dejan de ser ±iguales. Con `izquierda = −derecha` y
+/// `abajo = −arriba` es la misma matriz que `matrix4x4Perspective`.
+///
+/// Misma convención de Metal: z de NDC en `[0, 1]`, la cámara mira a −z.
+func matrix4x4Frustum(izquierda l: Float, derecha r: Float, abajo b: Float, arriba t: Float,
+                      near: Float, far: Float) -> simd_float4x4 {
+    let zRange = near - far
+    return simd_float4x4(columns: (
+        SIMD4<Float>(2 * near / (r - l), 0, 0, 0),
+        SIMD4<Float>(0, 2 * near / (t - b), 0, 0),
+        SIMD4<Float>((r + l) / (r - l), (t + b) / (t - b), far / zRange, -1),
+        SIMD4<Float>(0, 0, near * far / zRange, 0)
+    ))
+}
