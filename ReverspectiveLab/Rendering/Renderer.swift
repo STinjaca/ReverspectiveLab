@@ -86,7 +86,7 @@ final class Renderer: NSObject, MTKViewDelegate {
     /// llega una respuesta vieja (ya se pidió otra), se descarta.
     private let colaMedidor = DispatchQueue(label: "medidor-ilusion", qos: .userInitiated)
     private var pedidoMedicion = 0, pedidoCurva = 0
-    private var claveMedicion: ClaveMedicion?, claveCurva: ClaveGuias?
+    private var claveMedicion: ClaveMedicion?, claveCurva: ClaveCurva?
     /// Las líneas del modo debug y con qué se armaron por última vez.
     let lineas: Lineas
     private var guiasDibujadas: ClaveGuias?
@@ -339,6 +339,7 @@ final class Renderer: NSObject, MTKViewDelegate {
         let t = transformacionActual()
         let visor = estado.camaraVisor
         let camaraC = escena.camaraC, p = estado.puntoP, muestras = muestrasIlusion
+        let trayectoria = estado.trayectoria
         let clave = ClaveMedicion(inversion: claveInversion,
                                   posicion: visor.posicion, objetivo: visor.objetivo)
         if clave != claveMedicion {
@@ -354,7 +355,7 @@ final class Renderer: NSObject, MTKViewDelegate {
                 }
             }
         }
-        let claveC = ClaveGuias(inversion: claveInversion, capas: [])
+        let claveC = ClaveCurva(inversion: claveInversion, trayectoria: trayectoria)
         if claveC != claveCurva {
             claveCurva = claveC
             pedidoCurva += 1
@@ -362,8 +363,9 @@ final class Renderer: NSObject, MTKViewDelegate {
             colaMedidor.async { [weak self] in
                 // De 1° en 1°, como la línea de la consola: con pasos de 2° el
                 // panel decía ±8° donde la consola decía ±7° (R24.2).
+                // Por el mismo camino que el visor (R29): con la cabeza, paralelo.
                 let curva = MedidorIlusion.barrido(transformar: t.aplicar, muestras: muestras, camaraC: camaraC,
-                                                   p: p, rango: 30, paso: 1)
+                                                   p: p, rango: 30, paso: 1, trayectoria: trayectoria)
                 DispatchQueue.main.async {
                     guard let self, pedido == self.pedidoCurva else { return }
                     self.estado.curvaIlusion = curva
@@ -387,14 +389,18 @@ final class Renderer: NSObject, MTKViewDelegate {
                                                               sPorObjeto: [:])))
         }
         colaMedidor.async {
+            // Los dos caminos del visor (R29): órbita (trackpad) y traslación (cabeza).
+            for trayectoria in MedidorIlusion.Trayectoria.allCases {
             for (nombre, t) in casos {
                 let curva = MedidorIlusion.barrido(transformar: t.aplicar, muestras: muestras, camaraC: camaraC,
-                                                   p: p, rango: 30, paso: 1)
+                                                   p: p, rango: 30, paso: 1, trayectoria: trayectoria)
                 let (neg, pos) = MedidorIlusion.thetaMax(curva, umbral: 1)
                 let a10 = curva.min { abs($0.theta - 10) < abs($1.theta - 10) }!
                 func f(_ x: Float?) -> String { x.map { String(format: "%.0f°", $0) } ?? "> 30°" }
-                print(String(format: "Medidor [%@] (s = 1, umbral 1°): θ_max = −%@ / +%@; en θ = 10°: θ' = %.1f°, error %.2f° (%.1f px); %d muestras",
-                             nombre, f(neg), f(pos), a10.thetaAparente, a10.errorGrados, a10.errorPixeles, muestras.count))
+                print(String(format: "Medidor [%@, %@] (s = 1, umbral 1°): θ_max = −%@ / +%@; en θ = 10°: θ' = %.1f°, error %.2f° (%.1f px); %d muestras",
+                             nombre, trayectoria.rawValue, f(neg), f(pos), a10.thetaAparente, a10.errorGrados,
+                             a10.errorPixeles, muestras.count))
+            }
             }
         }
     }
@@ -558,6 +564,10 @@ final class Renderer: NSObject, MTKViewDelegate {
     /// Traduce un gesto a la cámara del visor. Las sensibilidades viven aquí
     /// y no en VistaMetal, que solo sabe de dispositivos.
     func aplicar(_ gesto: GestoCamara) {
+        // Un gesto deja la ventana de la cabeza (R29): orbitar o desplazar
+        // con ella puesta mezclaría dos cámaras. Si la cabeza sigue, el
+        // próximo cuadro la vuelve a poner desde donde dejó el gesto.
+        estado.camaraVisor.ventana = nil
         switch gesto {
         case let .orbitar(dx, dy):
             let radianesPorPunto: Float = 0.01
@@ -593,6 +603,12 @@ private struct ClaveInversion: Equatable {
 private struct ClaveGuias: Equatable {
     let inversion: ClaveInversion
     let capas: Set<CapaDebug>
+}
+
+/// De qué depende la curva del medidor: la inversión y el camino del visor.
+private struct ClaveCurva: Equatable {
+    let inversion: ClaveInversion
+    let trayectoria: MedidorIlusion.Trayectoria
 }
 
 /// De qué depende una medición de la ilusión: la inversión y el visor.

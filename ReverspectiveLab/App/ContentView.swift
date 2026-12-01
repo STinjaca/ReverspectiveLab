@@ -81,7 +81,7 @@ struct ContentView: View {
             }
             .keyboardShortcut("c", modifiers: [.command, .shift])
             .help(estado.estadoCamara.ayuda
-                  ?? "Orbitar el visor con la cabeza, con la webcam (⇧⌘C)")
+                  ?? "Mover el visor con la cabeza, con la webcam (⇧⌘C)")
             Button { estado.seguidor.centrar() } label: {
                 Label("Centrar", systemImage: "dot.viewfinder")
             }
