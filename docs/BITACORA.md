@@ -1481,8 +1481,10 @@ lo escondido queda detrás de lo visible y no se filtra encima.
   errores de la validación de Metal. Los chequeos nuevos: la malla desde C
   con oclusión original, con original y capas, y "menos huecos con capas".
 
-**Tags.** v0.5 sigue sin tag. Después de probar a mano (la cámara en vivo
-y la demo de abajo), en este orden:
+**Tags.** Creados y publicados el 2026-12-01, después de que Santiago
+probó a mano la cámara en vivo (R29: el signo en la pieza y la traslación
+se ven bien). `v0.5.0` apunta a `0692e6a` (el merge de R29) y `v0.6.0` a
+`c233eb6` (el merge de R33). Se crearon con estos comandos:
 
 ```sh
 git tag -a v0.5.0 0692e6a -m "v0.5: interfaz recortada, bordes, estrategias por objeto, experimento y cabeza
