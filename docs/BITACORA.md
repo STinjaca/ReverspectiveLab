@@ -1395,6 +1395,78 @@ R25), no un hueco de verdad.
 
 ---
 
+## R32 — Capas por objeto (v0.6)
+
+**Qué.** Rellenar los huecos con geometría de verdad: el piso debajo del
+cubo, la pared detrás de la esfera, el edificio detrás de otro. Toggle
+**Capas por objeto**, solo habilitado con oclusión **Original**.
+
+**Por qué solo con la original.** La inversión reordena cada rayo de C: el
+piso escondido debajo del cubo queda en G1 **más cerca** de C que el cubo.
+Con la oclusión física, desde C taparía al cubo. Una pieza que se pueda
+construir no puede tener superficies escondidas; en pantalla sí, porque con
+la oclusión original el z-buffer ordena como la escena y el cubo gana.
+Volver a Física apaga las capas (`EstadoVisor.opcionesMalla`, `didSet`) y
+el pie del panel dice por qué.
+
+**Cómo (sobre la malla).** En la rejilla de v0.3 una capa era una foto
+completa con su propia rejilla. En la malla el color ya sale de las
+texturas de cada objeto: lo único que cambia es **con qué foto de
+distancia se compara cada objeto** en el filtro de visibilidad.
+
+- `dibujarObjetos(…, soloObjeto:)` y `PasadaFotos.tomar(…, soloObjeto:)`:
+  la foto de un objeto solo, como si los demás no existieran.
+- `CapasPorObjeto` toma todas en un command buffer, espera a la GPU y se
+  queda **solo con la foto de distancia** de cada una (el color, el ID y la
+  profundidad se botan: eran el 75 % de la memoria). También calcula el
+  rango de distancias de **todas** las capas para la profundidad de la
+  oclusión original (en la calle pasa de 9.43 a 10.90 m: lo escondido
+  está más lejos que lo visible).
+- `VisibilidadC.capas` y, en `PiezaMalla.dibujar`, antes de cada objeto se
+  enlaza su foto en la textura 1 en vez de la combinada.
+- Los pivotes, las homografías, el medidor y las guías siguen saliendo de
+  la foto combinada: la geometría visible es la misma con o sin capas.
+- Se crean la primera vez que se encienden (`lazy`).
+
+**Costo** (Debug, con la validación de Metal, N = 1024):
+
+| Escena | Objetos | Memoria de GPU | Tiempo |
+|---|---|---|---|
+| cubo | 2 | 8 MB | 67 ms |
+| calle | 10 | 40 MB | 359 ms |
+
+Con las fotos completas eran 155 MB y 1.7 s en la calle. Se toman una vez:
+no hay nada que recalcular al mover `s` (la malla se transforma en la GPU),
+así que el límite de 150 ms de R19.8 del documento no aplica.
+
+**Huecos a 20°** (autoprueba, órbita, oclusión original):
+
+| Escena | Sin capas | Con capas |
+|---|---|---|
+| cubo | 3.1 % | 0.0 % |
+| esfera | 7.8 % | 0.0 % |
+| calle | 10.9 % | 0.2 % |
+
+Desde C, con capas, la malla sigue siendo la foto (0.03/255 en el cubo):
+lo escondido queda detrás de lo visible y no se filtra encima.
+
+| Cubo | Esfera | Calle |
+|---|---|---|
+| ![cubo](img/r32-capas-cubo.png) | ![esfera](img/r32-capas-esfera.png) | ![calle](img/r32-capas-calle.png) |
+
+**Limitaciones**
+
+- Las capas rellenan lo que **otro** objeto tapa, no lo que ningún rayo de
+  C toca: en la calle siguen en magenta las caras laterales de los
+  edificios (C no las ve ni con el edificio solo), y en el cubo sus caras
+  de atrás.
+- El borde de la esfera vista de lado se ve dentado: es el borde de
+  visibilidad de R25 a ángulo rasante (una franja de un píxel de la foto,
+  estirada). Ya estaba; sin capas quedaba contra el magenta y con capas
+  queda contra la pared.
+
+---
+
 ## Desviaciones
 
 - **R4.5 compara solo el interior de la imagen.** Contando todos los píxeles
@@ -1551,6 +1623,9 @@ R25), no un hueco de verdad.
 - **R31: el hueco no son paredes.** En la malla no hay paredes estiradas.
   Hueco es la geometría dentro de la foto de C que queda sin nada visible
   encima, pintada con una pasada de magenta debajo de la pieza.
+- **R32: una capa es solo una foto de distancia.** Sin rejilla, color ni
+  `Pieza` por capa: la malla ya tiene su color. Cada objeto se compara con
+  su propia foto en el filtro de visibilidad.
 
 ## Cómo correr la demo
 

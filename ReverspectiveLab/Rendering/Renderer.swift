@@ -241,6 +241,7 @@ final class Renderer: NSObject, MTKViewDelegate {
                                                                                     rango: rangoDistancias),
                                                           leidas: fotosLeidas, opciones: opciones))
         }
+        chequeos.append(contentsOf: revisarCapas(library: library))
         Autoprueba.imprimir(chequeos)
         imprimirMedidor()
         imprimirHuecos()
@@ -423,6 +424,32 @@ final class Renderer: NSObject, MTKViewDelegate {
     #endif
 
     #if DEBUG
+    // lp> autoprueba-capas
+    /// R32.7: con capas y oclusión original, desde C la malla sigue siendo
+    /// la foto (lo escondido que agregan las capas queda detrás de lo que C
+    /// ve y no se filtra encima). Y a 20° las capas dejan menos huecos que
+    /// sin capas (o los mismos, si no hay nada escondido detrás de otro).
+    private func revisarCapas(library: MTLLibrary) -> [Chequeo] {
+        var opciones = OpcionesMalla()
+        opciones.oclusion = .original
+        opciones.capasPorObjeto = true
+        let desdeC = Autoprueba.revisarMallaDesdeC(device: device, commandQueue: commandQueue, library: library,
+                                                   escena: escena, homografia: homografia(s: 1), fotos: fotos,
+                                                   visibilidad: visibilidadActual(opciones), leidas: fotosLeidas,
+                                                   opciones: opciones)
+        let visor = MedidorIlusion.visorOrbitado(camaraC: escena.camaraC, p: estado.puntoP, theta: 20)
+        var sin = opciones
+        sin.capasPorObjeto = false
+        let huecosSin = medirHuecos(visor: visor, opciones: sin) ?? 0
+        let huecosCon = medirHuecos(visor: visor, opciones: opciones) ?? 0
+        let menos = Chequeo(nombre: "Capas: menos huecos a 20° (oclusión original)",
+                            paso: huecosCon <= huecosSin,
+                            detalle: String(format: "sin capas %.1f %%, con capas %.1f %%", huecosSin, huecosCon))
+        return [Chequeo(nombre: desdeC.nombre.replacingOccurrences(of: "original)", with: "original, capas)"),
+                        paso: desdeC.paso, detalle: desdeC.detalle), menos]
+    }
+    // lp< autoprueba-capas
+
     /// Para la bitácora (R31): el % de huecos en la órbita, con s = 1 y la
     /// estrategia de la escena, para cada oclusión.
     private func imprimirHuecos() {
@@ -603,10 +630,30 @@ final class Renderer: NSObject, MTKViewDelegate {
     /// Si se ven los huecos en el visor ahora.
     private var verHuecos: Bool { estado.modo == .malla && estado.opcionesMalla.verHuecos }
 
-    /// Qué ve C, para el filtro de visibilidad de la malla.
-    private func visibilidadActual() -> VisibilidadC {
-        VisibilidadC(distancia: fotos.distancia, rango: rangoDistancias)
+    /// Qué ve C, para el filtro de visibilidad de la malla: la foto
+    /// combinada y, con capas por objeto (solo con oclusión original), la
+    /// de cada objeto.
+    private func visibilidadActual(_ opciones: OpcionesMalla? = nil) -> VisibilidadC {
+        let opciones = opciones ?? estado.opcionesMalla
+        guard opciones.capasPorObjeto && opciones.oclusion == .original else {
+            return VisibilidadC(distancia: fotos.distancia, rango: rangoDistancias)
+        }
+        let capas = capasPorObjeto
+        return VisibilidadC(distancia: fotos.distancia, rango: capas.rango, capas: capas.distancias)
     }
+
+    /// Las fotos de cada objeto solo (R32). `lazy`: se toman la primera vez
+    /// que se encienden las capas.
+    private lazy var capasPorObjeto: CapasPorObjeto = {
+        let capas = CapasPorObjeto(device: device, commandQueue: commandQueue, pasada: pasadaFotos,
+                                   escena: escena, rangoCombinada: rangoDistancias)
+        #if DEBUG
+        print(String(format: "Capas por objeto: %d fotos, %.0f MB de GPU, %.0f ms; rango %.3f…%.3f (combinada %.3f…%.3f)",
+                     capas.distancias.count, capas.megabytes, capas.milisegundos, capas.rango.lowerBound,
+                     capas.rango.upperBound, rangoDistancias.lowerBound, rangoDistancias.upperBound))
+        #endif
+        return capas
+    }()
 
     /// La malla para medir: una sola muestra (sin MSAA, para que no haya
     /// bordes mezclados que no son ni magenta ni fondo) y RGBA en vez del
@@ -653,7 +700,7 @@ final class Renderer: NSObject, MTKViewDelegate {
         mallaMedicion.dibujar(encoder: encoder, escena: escena,
                               homografiaDe: { [t = transformacionActual()] objeto in t.homografia(de: objeto.id) },
                               vistaProyeccion: visor.matrizProyeccion(aspect: aspect) * visor.matrizVista(),
-                              visibilidad: visibilidadActual(), opciones: opciones)
+                              visibilidad: visibilidadActual(opciones), opciones: opciones)
         encoder.endEncoding()
         commandBuffer.commit()
         commandBuffer.waitUntilCompleted()

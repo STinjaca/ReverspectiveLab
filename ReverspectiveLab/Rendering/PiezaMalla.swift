@@ -48,6 +48,10 @@ struct OpcionesMalla: Equatable {
     var oclusion: Oclusion = .fisica
     /// Pintar de magenta lo que el visor ve y C no vio (R31).
     var verHuecos = false
+    /// Comparar cada objeto con su propia foto de distancia (R32). Solo
+    /// tiene sentido con la oclusión original; el estado lo apaga con la
+    /// física.
+    var capasPorObjeto = false
 }
 
 /// Lo que dice qué ve C, para el filtro de visibilidad: la foto de
@@ -55,6 +59,9 @@ struct OpcionesMalla: Equatable {
 struct VisibilidadC {
     let distancia: MTLTexture
     let rango: ClosedRange<Float>
+    /// Con capas por objeto (R32), la foto de cada objeto solo, por ID: cada
+    /// objeto se compara con la suya en vez de con la combinada.
+    var capas: [UInt16: MTLTexture] = [:]
 }
 
 /// La pieza como malla: los pipelines y cómo dibujarla. Una por destino
@@ -176,9 +183,9 @@ final class PiezaMalla {
                               visibilidad: opciones.soloLoQueVeC ? 1 : 0,
                               margen: Self.margenVisibilidad,
                               dMin: visibilidad.rango.lowerBound, dMax: visibilidad.rango.upperBound)
-        encoder.setFragmentTexture(visibilidad.distancia, index: 1)
 
         let subirHomografia = { (objeto: ObjetoEscena) in
+            encoder.setFragmentTexture(visibilidad.capas[objeto.id] ?? visibilidad.distancia, index: 1)
             u.homografia = homografiaDe(objeto).matriz
             encoder.setVertexBytes(&u, length: MemoryLayout<MallaUniforms>.stride, index: 3)
             encoder.setFragmentBytes(&u, length: MemoryLayout<MallaUniforms>.stride, index: 3)
