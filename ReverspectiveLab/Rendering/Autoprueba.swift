@@ -212,19 +212,20 @@ enum Autoprueba {
     /// de los tres estuviera mal, se vería aquí.
     static func revisarMallaDesdeC(device: MTLDevice, commandQueue: MTLCommandQueue, library: MTLLibrary,
                                    escena: Escena, homografia: Homografia, fotos: FotosC,
-                                   leidas: FotosLeidas) -> Chequeo {
+                                   visibilidad: VisibilidadC, leidas: FotosLeidas,
+                                   opciones: OpcionesMalla = OpcionesMalla()) -> Chequeo {
         let camaraC = escena.camaraC
         let dibujada = dibujarDesdeC(device: device, commandQueue: commandQueue, fotos: fotos,
                                      etiqueta: "Autoprueba: malla desde C") { encoder, formato in
-            let pipeline = PiezaMalla.crearPipeline(device: device, library: library, formatoColor: formato,
-                                                    formatoProfundidad: fotos.profundidad.pixelFormat,
-                                                    muestras: 1)
-            PiezaMalla.dibujar(encoder: encoder, pipeline: pipeline, escena: escena, homografiaDe: { _ in homografia },
-                               vistaProyeccion: camaraC.matrizProyeccion(aspect: 1) * camaraC.matrizVista(),
-                               fotos: fotos, opciones: OpcionesMalla())
+            let malla = PiezaMalla(device: device, library: library, formatoColor: formato,
+                                   formatoProfundidad: fotos.profundidad.pixelFormat, muestras: 1)
+            malla.dibujar(encoder: encoder, escena: escena, homografiaDe: { _ in homografia },
+                          vistaProyeccion: camaraC.matrizProyeccion(aspect: 1) * camaraC.matrizVista(),
+                          visibilidad: visibilidad, opciones: opciones)
         }
         let (media, validos) = diferenciaConFoto(dibujada, leidas: leidas)
-        return Chequeo(nombre: "Malla G1 (s = 1) desde C = foto de color (dif. media < 3/255)",
+        let cual = opciones.oclusion == .fisica ? "" : ", oclusión \(opciones.oclusion.rawValue.lowercased())"
+        return Chequeo(nombre: "Malla G1 (s = 1\(cual)) desde C = foto de color (dif. media < 3/255)",
                        paso: media < 3,
                        detalle: String(format: "medido %.2f/255 en %d píxeles válidos del interior", media, validos))
     }
