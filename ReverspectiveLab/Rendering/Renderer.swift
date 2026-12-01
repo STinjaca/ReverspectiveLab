@@ -78,6 +78,14 @@ final class Renderer: NSObject, MTKViewDelegate {
     let pipelinePieza: MTLRenderPipelineState
     /// Pipeline de la pieza como malla (G0 → G1), para la pantalla.
     let malla: PiezaMalla
+    let library: MTLLibrary
+    /// El fondo del visor, y el de "Ver huecos" (R31.2): un gris que no se
+    /// confunde con el negro de las miniaturas ni con el fondo de siempre.
+    /// Sus componentes son múltiplos exactos de 1/255, para que la medición
+    /// lo reconozca byte a byte.
+    let fondoNormal: MTLClearColor
+    static let fondoHuecos = MTLClearColor(red: 56 / 255, green: 56 / 255, blue: 61 / 255, alpha: 1)
+    private var huecosAtendidos = 0
     /// Puntos de G0 que ve C, sacados de las fotos: las muestras del
     /// medidor de ilusión (R21).
     let muestrasIlusion: [SIMD3<Float>]
@@ -123,6 +131,8 @@ final class Renderer: NSObject, MTKViewDelegate {
             device
             .makeCommandQueue()!
         let library = device.makeDefaultLibrary()!
+        self.library = library
+        self.fondoNormal = vista.clearColor
         vista.colorPixelFormat = .bgra8Unorm
         vista.depthStencilPixelFormat = .depth32Float
         // MSAA 4×: la GPU evalúa la cobertura de cada triángulo en 4 puntos
@@ -233,6 +243,7 @@ final class Renderer: NSObject, MTKViewDelegate {
         }
         Autoprueba.imprimir(chequeos)
         imprimirMedidor()
+        imprimirHuecos()
         estado.autoprueba = chequeos
         #endif
     }
@@ -411,6 +422,22 @@ final class Renderer: NSObject, MTKViewDelegate {
     }
     #endif
 
+    #if DEBUG
+    /// Para la bitácora (R31): el % de huecos en la órbita, con s = 1 y la
+    /// estrategia de la escena, para cada oclusión.
+    private func imprimirHuecos() {
+        for oclusion in Oclusion.allCases {
+            var opciones = estado.opcionesMalla
+            opciones.oclusion = oclusion
+            let fila = [0, 10, 20, 30].map { (theta: Float) -> String in
+                let visor = MedidorIlusion.visorOrbitado(camaraC: escena.camaraC, p: estado.puntoP, theta: theta)
+                return String(format: "θ = %.0f°: %.1f %%", theta, medirHuecos(visor: visor, opciones: opciones) ?? -1)
+            }
+            print("Huecos [\(oclusion.rawValue)]: " + fila.joined(separator: "; "))
+        }
+    }
+    #endif
+
     // lp> actualizar-guias
     /// Rehace los segmentos del modo debug si cambió algo de lo que
     /// dependen. Como `actualizarPiezaSiCambio`: se llama en cada frame y
@@ -480,6 +507,12 @@ final class Renderer: NSObject, MTKViewDelegate {
     func draw(
         in view: MTKView
     ) {
+        // Antes de pedir el render pass: ahí se lee el color de borrado.
+        view.clearColor = verHuecos ? Self.fondoHuecos : fondoNormal
+        if estado.pedidoHuecos != huecosAtendidos {
+            huecosAtendidos = estado.pedidoHuecos
+            estado.huecos = MedicionHuecos(porcentaje: medirHuecos(), theta: estado.thetaConSigno)
+        }
 
         guard let drawable = view.currentDrawable,
             let descriptor = view.currentRenderPassDescriptor,
@@ -536,8 +569,7 @@ final class Renderer: NSObject, MTKViewDelegate {
             malla.dibujar(encoder: encoder, escena: escena,
                           homografiaDe: { [t = transformacionActual()] objeto in t.homografia(de: objeto.id) },
                           vistaProyeccion: viewProjection,
-                          visibilidad: VisibilidadC(distancia: fotos.distancia, rango: rangoDistancias),
-                          opciones: estado.opcionesMalla)
+                          visibilidad: visibilidadActual(), opciones: estado.opcionesMalla)
         case .escena:
             encoder.setRenderPipelineState(pipelineState)
             escena.dibujarObjetos(encoder: encoder, viewProjection: viewProjection)
@@ -567,6 +599,72 @@ final class Renderer: NSObject, MTKViewDelegate {
             .commit()
     }
     
+    // lp> medir-huecos
+    /// Si se ven los huecos en el visor ahora.
+    private var verHuecos: Bool { estado.modo == .malla && estado.opcionesMalla.verHuecos }
+
+    /// Qué ve C, para el filtro de visibilidad de la malla.
+    private func visibilidadActual() -> VisibilidadC {
+        VisibilidadC(distancia: fotos.distancia, rango: rangoDistancias)
+    }
+
+    /// La malla para medir: una sola muestra (sin MSAA, para que no haya
+    /// bordes mezclados que no son ni magenta ni fondo) y RGBA en vez del
+    /// BGRA de la pantalla, para leer los bytes en orden.
+    private lazy var mallaMedicion = PiezaMalla(device: device, library: library, formatoColor: .rgba8Unorm,
+                                                formatoProfundidad: .depth32Float, muestras: 1)
+
+    /// "Medir huecos" (R31.3): dibuja lo que ve el visor ahora, con "Ver
+    /// huecos" encendido, en una imagen de 512 de alto fuera de pantalla, y
+    /// cuenta el magenta. Es puntual (botón), no de cada cuadro: espera a la
+    /// GPU (`waitUntilCompleted`) y lee la imagen en la CPU.
+    func medirHuecos() -> Float? {
+        guard estado.modo == .malla else { return nil }
+        return medirHuecos(visor: estado.camaraVisor, opciones: estado.opcionesMalla)
+    }
+
+    /// La medición con cualquier visor y opciones (la usa también la consola
+    /// de Debug, que barre θ).
+    func medirHuecos(visor: Camara, opciones: OpcionesMalla) -> Float? {
+        let alto = 512, ancho = max(1, Int((Float(alto) * aspect).rounded()))
+        func textura(_ formato: MTLPixelFormat, _ almacen: MTLStorageMode) -> MTLTexture {
+            let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: formato, width: ancho, height: alto,
+                                                             mipmapped: false)
+            d.usage = [.renderTarget]
+            d.storageMode = almacen
+            return device.makeTexture(descriptor: d)!
+        }
+        let color = textura(.rgba8Unorm, .shared), profundidad = textura(.depth32Float, .private)
+        let pasada = MTLRenderPassDescriptor()
+        pasada.colorAttachments[0].texture = color
+        pasada.colorAttachments[0].loadAction = .clear
+        pasada.colorAttachments[0].clearColor = Self.fondoHuecos
+        pasada.colorAttachments[0].storeAction = .store
+        pasada.depthAttachment.texture = profundidad
+        pasada.depthAttachment.loadAction = .clear
+        pasada.depthAttachment.clearDepth = 1
+        pasada.depthAttachment.storeAction = .dontCare
+
+        let commandBuffer = commandQueue.makeCommandBuffer()!
+        commandBuffer.label = "Medir huecos"
+        let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pasada)!
+        var opciones = opciones
+        opciones.verHuecos = true
+        mallaMedicion.dibujar(encoder: encoder, escena: escena,
+                              homografiaDe: { [t = transformacionActual()] objeto in t.homografia(de: objeto.id) },
+                              vistaProyeccion: visor.matrizProyeccion(aspect: aspect) * visor.matrizVista(),
+                              visibilidad: visibilidadActual(), opciones: opciones)
+        encoder.endEncoding()
+        commandBuffer.commit()
+        commandBuffer.waitUntilCompleted()
+
+        let f = Self.fondoHuecos
+        let fondo = SIMD4<UInt8>(UInt8((f.red * 255).rounded()), UInt8((f.green * 255).rounded()),
+                                 UInt8((f.blue * 255).rounded()), 255)
+        return Huecos.porcentaje(FotosC.copiar(color, como: SIMD4<UInt8>.self), fondo: fondo)
+    }
+    // lp< medir-huecos
+
     /// Traduce un gesto a la cámara del visor. Las sensibilidades viven aquí
     /// y no en VistaMetal, que solo sabe de dispositivos.
     func aplicar(_ gesto: GestoCamara) {

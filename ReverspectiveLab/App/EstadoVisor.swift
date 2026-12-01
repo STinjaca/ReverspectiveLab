@@ -34,6 +34,13 @@ enum ModoVista {
     // lp< signo-cabeza
 }
 
+/// Una medición de "Medir huecos" (R31): el % de la pieza en pantalla
+/// que es hueco (`nil` si no había pieza) y el θ del visor en ese momento.
+struct MedicionHuecos {
+    let porcentaje: Float?
+    let theta: Float?
+}
+
 /// `@Observable` hace que SwiftUI se entere sola de los cambios: cada vista
 /// que lee una propiedad se vuelve a dibujar cuando esa propiedad cambia.
 /// No hace falta `@Published` ni avisar a mano.
@@ -77,6 +84,11 @@ final class EstadoVisor {
     /// por ejemplo `["piso": -1]` deja el piso como está mientras el resto
     /// se invierte. Viene de `--s-objeto piso=-1,pared=0`.
     var sPorObjeto: [String: Float] = [:]
+    /// Pedidos de "Medir huecos" (R31): el botón suma uno y el Renderer
+    /// mide en el próximo cuadro, con la cámara de ese momento.
+    var pedidoHuecos = 0
+    /// La última medición de huecos y dónde se hizo.
+    var huecos: MedicionHuecos?
     /// Capas encendidas del modo debug (R18).
     var capasDebug: Set<CapaDebug> = CapaDebug.porDefecto
     /// La cámara del visor. La mueven los gestos y los botones; orbita
@@ -224,6 +236,7 @@ final class EstadoVisor {
     /// - `--espacio 1/z`: arranca invirtiendo en 1/z (el texto de
     ///   `EspacioInversion`);
     /// - `--oclusion original`: arranca con la oclusión original (R30);
+    /// - `--huecos`: arranca con "Ver huecos" (R31);
     /// - `--seguir-cabeza`: arranca siguiendo la cabeza con la webcam (R28);
     /// - `--cabeza-sin-invertir`: la cabeza mueve el visor al mismo lado
     ///   también en la pieza (R29), para comparar;
@@ -248,6 +261,7 @@ final class EstadoVisor {
         }) {
             opcionesMalla.oclusion = oclusion
         }
+        if argumentos.contains("--huecos") { opcionesMalla.verHuecos = true }
         if argumentos.contains("--sin-mipmaps") { mipmapsFoto = false }
         if let s = valor("--s").flatMap(Float.init) { parametros.s = min(max(s, -1), 1) }
         if valor("--debug") == "todo" { capasDebug = Set(CapaDebug.allCases) }

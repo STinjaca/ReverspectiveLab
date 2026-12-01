@@ -28,3 +28,13 @@ import Testing
     let p = profundidadNormalizada(d: 4, dMin: 4, dMax: 4)
     #expect(p.isFinite && p > 0 && p < 1)
 }
+
+/// El porcentaje de huecos cuenta magenta sobre lo que no es fondo.
+@Test func porcentajeDeHuecos() {
+    let fondo = SIMD4<UInt8>(56, 56, 61, 255)
+    let gris = SIMD4<UInt8>(120, 120, 120, 255)
+    let casi = SIMD4<UInt8>(254, 0, 255, 255)      // no es magenta exacto: cuenta como pieza
+    let pixeles = [fondo, fondo, Huecos.magenta, gris, gris, casi]
+    #expect(Huecos.porcentaje(pixeles, fondo: fondo) == 25)
+    #expect(Huecos.porcentaje([fondo, fondo], fondo: fondo) == nil)
+}

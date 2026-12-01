@@ -80,14 +80,29 @@ struct PanelControl: View {
             }
             .pickerStyle(.segmented)
             .help("Física: como una pieza real, lo invertido puede tapar. Original: el z-buffer usa la distancia de la escena, y lo que estaba más cerca de C siempre gana.")
+            Toggle("Ver huecos", isOn: $estado.opcionesMalla.verHuecos)
+                .help("Pinta de magenta lo que el visor ve y C nunca vio (el piso detrás del cubo).")
+            HStack {
+                Text("Huecos")
+                Spacer()
+                ValorNumerico(valor: estado.huecos?.porcentaje, decimales: 1, unidad: "%")
+                Button("Medir") { estado.pedidoHuecos += 1 }
+                    .help("Cuenta qué parte de la pieza en pantalla es hueco, desde donde está el visor.")
+            }
         } header: {
             Text("Oclusión")
         } footer: {
-            Text(estado.opcionesMalla.oclusion == .fisica
-                 ? "Como una pieza construida: desde un lado, el piso puede tapar al cubo."
-                 : "Solo en pantalla: gana lo que estaba más cerca de C en la escena.")
+            Text(pieOclusion)
         }
         .disabled(estado.modo != .malla)
+    }
+    /// Qué significa la oclusión elegida y, si hay, dónde se midieron los huecos.
+    private var pieOclusion: String {
+        let que = estado.opcionesMalla.oclusion == .fisica
+            ? "Como una pieza construida: desde un lado, el piso puede tapar al cubo."
+            : "Solo en pantalla: gana lo que estaba más cerca de C en la escena."
+        guard let theta = estado.huecos?.theta else { return que }
+        return que + String(format: " Huecos medidos en θ = %.0f°.", theta)
     }
     // lp< panel-oclusion
 

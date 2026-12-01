@@ -42,3 +42,28 @@ func profundidadNormalizada(d: Float, dMin: Float, dMax: Float) -> Float {
     return 0.001 + 0.998 * min(max(t, 0), 1)
 }
 // lp< profundidad-normalizada
+
+// lp> contar-huecos
+/// Cuánto de la pieza en pantalla es hueco (R31).
+///
+/// Un **hueco** es donde el visor ve geometría que C no vio (el piso detrás
+/// del cubo, la cara de atrás de la esfera) y nada que C sí viera encima.
+/// Con "Ver huecos" se pinta de magenta puro; el resto de la pieza tiene su
+/// textura y lo que no es pieza queda del color del fondo.
+enum Huecos {
+    /// El magenta de los huecos, en RGBA de 8 bits: `(1, 0, 1)`.
+    static let magenta = SIMD4<UInt8>(255, 0, 255, 255)
+
+    /// `magenta / píxeles distintos del fondo`, en %, o `nil` si no hay
+    /// pieza en la imagen. Solo cuenta el magenta exacto: la imagen se dibuja
+    /// sin MSAA para que no haya bordes mezclados (trampa del documento, §7).
+    static func porcentaje(_ pixeles: [SIMD4<UInt8>], fondo: SIMD4<UInt8>) -> Float? {
+        var pieza = 0, huecos = 0
+        for p in pixeles where p != fondo {
+            pieza += 1
+            if p == magenta { huecos += 1 }
+        }
+        return pieza == 0 ? nil : 100 * Float(huecos) / Float(pieza)
+    }
+}
+// lp< contar-huecos

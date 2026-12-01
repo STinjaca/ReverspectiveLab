@@ -46,6 +46,8 @@ struct OpcionesMalla: Equatable {
     var soloLoQueVeC = true
     /// Qué profundidad usa el z-buffer (R30).
     var oclusion: Oclusion = .fisica
+    /// Pintar de magenta lo que el visor ve y C no vio (R31).
+    var verHuecos = false
 }
 
 /// Lo que dice qué ve C, para el filtro de visibilidad: la foto de
@@ -70,9 +72,35 @@ final class PiezaMalla {
     /// Un pipeline por oclusión: la original escribe la profundidad desde el
     /// fragment shader y la física no (así no pierde el early-z).
     private let pipelines: [Oclusion: MTLRenderPipelineState]
+    /// "Ver huecos" (R31): la geometría en magenta, debajo de la pieza.
+    private let pipelineHueco: MTLRenderPipelineState
+    /// La profundidad de siempre (`.less`, escribe) y la de la pasada de
+    /// huecos: no prueba ni escribe, para que la pieza pinte encima de todo
+    /// el magenta.
+    private let profundidadNormal: MTLDepthStencilState
+    private let profundidadHueco: MTLDepthStencilState
 
     init(device: MTLDevice, library: MTLLibrary, formatoColor: MTLPixelFormat,
          formatoProfundidad: MTLPixelFormat, muestras: Int) {
+        let hueco = MTLRenderPipelineDescriptor()
+        hueco.label = "Pieza (huecos)"
+        hueco.vertexFunction = library.makeFunction(name: "vs_malla")
+        hueco.fragmentFunction = library.makeFunction(name: "fs_hueco")
+        hueco.vertexDescriptor = VertexLayout.metal
+        hueco.colorAttachments[0].pixelFormat = formatoColor
+        hueco.depthAttachmentPixelFormat = formatoProfundidad
+        hueco.rasterSampleCount = muestras
+        pipelineHueco = try! device.makeRenderPipelineState(descriptor: hueco)
+
+        let normal = MTLDepthStencilDescriptor()
+        normal.depthCompareFunction = .less
+        normal.isDepthWriteEnabled = true
+        profundidadNormal = device.makeDepthStencilState(descriptor: normal)!
+        let sinProfundidad = MTLDepthStencilDescriptor()
+        sinProfundidad.depthCompareFunction = .always
+        sinProfundidad.isDepthWriteEnabled = false
+        profundidadHueco = device.makeDepthStencilState(descriptor: sinProfundidad)!
+
         assert(MemoryLayout<MallaUniforms>.stride == 240, "MallaUniforms no coincide con Shaders.metal")
         let fragmentos: [Oclusion: String] = [.fisica: "fs_malla", .original: "fs_malla_original"]
         pipelines = fragmentos.mapValues { fragmento in
@@ -125,13 +153,12 @@ final class PiezaMalla {
     /// de cada objeto, con su homografía) y en la textura 1 (la foto de
     /// distancia).
     ///
-    /// El depth state lo pone quien llama (`.less` con escritura, como la
-    /// escena): las dos oclusiones lo usan igual; solo cambia qué
-    /// profundidad llega.
+    /// Las dos oclusiones usan el mismo depth state (`.less` con
+    /// escritura); solo cambia qué profundidad llega. Con "Ver huecos" se
+    /// dibuja todo dos veces: primero el magenta, después la pieza encima.
     func dibujar(encoder: MTLRenderCommandEncoder, escena: Escena, homografiaDe: (ObjetoEscena) -> Homografia,
                  vistaProyeccion: simd_float4x4, visibilidad: VisibilidadC, opciones: OpcionesMalla) {
         encoder.pushDebugGroup("Pieza (malla)")
-        encoder.setRenderPipelineState(pipelines[opciones.oclusion]!)
         // H puede voltear el sentido de los triángulos vistos desde el visor.
         encoder.setCullMode(.none)
 
@@ -151,11 +178,19 @@ final class PiezaMalla {
                               dMin: visibilidad.rango.lowerBound, dMax: visibilidad.rango.upperBound)
         encoder.setFragmentTexture(visibilidad.distancia, index: 1)
 
-        escena.dibujarObjetos(encoder: encoder, viewProjection: vistaProyeccion) { objeto in
+        let subirHomografia = { (objeto: ObjetoEscena) in
             u.homografia = homografiaDe(objeto).matriz
             encoder.setVertexBytes(&u, length: MemoryLayout<MallaUniforms>.stride, index: 3)
             encoder.setFragmentBytes(&u, length: MemoryLayout<MallaUniforms>.stride, index: 3)
         }
+        if opciones.verHuecos {
+            encoder.setRenderPipelineState(pipelineHueco)
+            encoder.setDepthStencilState(profundidadHueco)
+            escena.dibujarObjetos(encoder: encoder, viewProjection: vistaProyeccion, antesDeCadaObjeto: subirHomografia)
+        }
+        encoder.setRenderPipelineState(pipelines[opciones.oclusion]!)
+        encoder.setDepthStencilState(profundidadNormal)
+        escena.dibujarObjetos(encoder: encoder, viewProjection: vistaProyeccion, antesDeCadaObjeto: subirHomografia)
         encoder.popDebugGroup()
     }
     // lp< malla-dibujar
