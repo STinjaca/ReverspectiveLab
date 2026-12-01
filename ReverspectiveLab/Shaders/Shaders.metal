@@ -597,6 +597,28 @@ fragment MallaConProfundidad fs_malla_original(MallaFragmentoIn in [[stage_in]],
 }
 // lp< fs-malla-original
 
+// lp> fs-hueco
+/// "Ver huecos" (R31): la geometría que cae dentro de la foto de C, toda de
+/// magenta, sin mirar si C la ve.
+///
+/// Se dibuja **antes** que la pieza y sin escribir profundidad. Después la
+/// pieza normal pinta encima todo lo que C sí vio. El magenta que sobrevive
+/// es justo el hueco: hay geometría ahí, pero nada que C viera la tapa.
+/// Lo que cae fuera de la foto no es pieza (C nunca apuntó ahí) y se
+/// descarta.
+///
+/// Aproximado en los bordes: con MSAA, el borde de lo visible se mezcla con
+/// el magenta de atrás.
+fragment float4 fs_hueco(MallaFragmentoIn in [[stage_in]],
+                         constant MallaUniforms &m [[buffer(3)]]) {
+    float4 clip = m.vistaProyeccionC * float4(in.g0, 1.0);
+    if (clip.w <= 0.0 || any(abs(clip.xy / clip.w) > 1.0)) {
+        discard_fragment();
+    }
+    return float4(1.0, 0.0, 1.0, 1.0);
+}
+// lp< fs-hueco
+
 // MARK: - Líneas del modo debug (R18)
 
 // lp> lineas-metal

@@ -1350,6 +1350,51 @@ foto.
 
 ---
 
+## R31 — Ver y medir los huecos (v0.6)
+
+**Qué.** Al moverse se ven zonas que C nunca vio: el piso detrás del cubo,
+la pared detrás de la esfera. En la malla eso no se tapa con paredes
+estiradas (como en la rejilla de v0.3): el filtro de visibilidad las
+descarta y queda el fondo. **Ver huecos** las pinta de magenta y **Medir**
+dice qué parte de la pieza en pantalla son.
+
+**Cómo**
+
+- **Hueco = geometría que cae dentro de la foto de C, sin nada visible
+  encima.** `fs_hueco` pinta de magenta toda la malla que cae dentro de la
+  foto (lo de afuera no es pieza: C nunca apuntó ahí), **antes** de la
+  pieza y con un depth state que no prueba ni escribe. Después la pieza
+  normal pinta encima lo que C sí vio. El magenta que sobrevive es el
+  hueco. No hace falta que la pieza escriba otra profundidad: funciona
+  igual con las dos oclusiones.
+- Con Ver huecos el fondo del visor pasa a un gris (56, 56, 61) distinto
+  del fondo de siempre y del negro de las miniaturas (R31.2).
+- **Medir** (`Renderer.medirHuecos`): dibuja lo que ve el visor en una
+  imagen de 512 de alto (el ancho sale del aspecto del visor), **sin MSAA**
+  y en RGBA, espera a la GPU y cuenta en la CPU
+  (`Huecos.porcentaje`, probado: magenta exacto sobre lo que no es fondo).
+  Sin MSAA no hay bordes mezclados que no sean ni magenta ni fondo. El panel
+  muestra el % y en qué θ se midió.
+- Aproximado en los bordes: con MSAA, el borde de lo visible se mezcla con
+  el magenta de atrás (una franja de un píxel).
+
+**Cuánto crece con θ** (órbita, s = 1, estrategia global; consola de Debug,
+igual con las dos oclusiones):
+
+| θ | 0° | 10° | 20° | 30° |
+|---|---|---|---|---|
+| cubo | 0.1 % | 1.6 % | 3.1 % | 4.6 % |
+| esfera | 0.0 % | 3.9 % | 7.8 % | 12.0 % |
+
+El 0.1 % del cubo en θ = 0 es el borde de visibilidad (la rampa del PCF de
+R25), no un hueco de verdad.
+
+| Cubo, 25°, original | Esfera, 25°, original |
+|---|---|
+| ![cubo](img/r31-huecos-cubo.png) | ![esfera](img/r31-huecos-esfera.png) |
+
+---
+
 ## Desviaciones
 
 - **R4.5 compara solo el interior de la imagen.** Contando todos los píxeles
@@ -1503,6 +1548,9 @@ foto.
   punto de G0 por fragmento; la oclusión física usa su propio pipeline sin
   escribir profundidad (más rápido e idéntico a v0.5), en vez de devolver
   `in.position.z`.
+- **R31: el hueco no son paredes.** En la malla no hay paredes estiradas.
+  Hueco es la geometría dentro de la foto de C que queda sin nada visible
+  encima, pintada con una pasada de magenta debajo de la pieza.
 
 ## Cómo correr la demo
 
