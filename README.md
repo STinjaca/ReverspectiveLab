@@ -10,8 +10,7 @@ investigación:
 
 > ¿Hasta qué ángulo una reverspectiva generada automáticamente sigue siendo
 > geométricamente consistente con la escena original, y cómo cambia ese
-> límite con la estrategia de inversión, el espacio (distancia vs 1/z) y la
-> oclusión?
+> límite con la estrategia de inversión y la oclusión?
 
 La responde el medidor de ilusión (R21) con los resultados de abajo.
 
@@ -38,6 +37,11 @@ Debug; el panel usa pasos de 2°.
 - **La cara en Por objeto:** con esta estrategia la cara no produce ilusión,
   porque θ′ sale con el mismo signo que θ y la escena no te sigue.
   θ_max solo cuenta como ilusión cuando θ′/θ < 0.
+
+**Distancia contra 1/z.** Se comparó además la inversión por distancia y
+por 1/z: la primera curva los planos y la segunda los conserva (ver las
+capturas de v0.3, más abajo). El medidor se aplica sobre 1/z, el espacio
+por defecto.
 
 **Huecos (oclusión original).** Es el % de la pieza en pantalla que C nunca
 vio.
@@ -245,7 +249,7 @@ código de v0.3 en orden de lectura, citado de los archivos reales.
   <https://doi.org/10.3390/vision5010002>
 - Rogers, B., y Gyani, A. (2010). Binocular disparities, motion parallax
   and geometric perspective in Patrick Hughes's 'Reverspectives'.
-  *Perception*.
+  *Perception*, 39(3), 330–348.
 - Casiez, G., Roussel, N., y Vogel, D. (2012). 1€ Filter: A Simple
   Speed-based Low-pass Filter for Noisy Input in Interactive Systems. CHI
   2012 (el suavizado de la cabeza, `Core/FiltroUnEuro.swift`).
