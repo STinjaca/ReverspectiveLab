@@ -6,10 +6,54 @@ respecto a la imagen pintada encima: lo que parece cerca está lejos. Al
 moverse el observador, la escena parece girar al revés y "seguirlo".
 
 Proyecto final de Computación Visual Interactiva (Uniandes). La pregunta de
-investigación compara el ángulo máximo de visión θ_max que predice la
-geometría con el ángulo al que la gente reporta que la ilusión se rompe.
+investigación:
+
+> ¿Hasta qué ángulo una reverspectiva generada automáticamente sigue siendo
+> geométricamente consistente con la escena original, y cómo cambia ese
+> límite con la estrategia de inversión, el espacio (distancia vs 1/z) y la
+> oclusión?
+
+La responde el medidor de ilusión (R21) con los resultados de abajo.
 
 ![El pasillo texturizado visto desde C](docs/img/pasillo-desde-c.png)
+
+## Resultados
+
+**θ_max por escena y estrategia.** Es el ángulo del visor al que el error
+del medidor pasa 1°. Se mide orbitando alrededor de P, en pasos de 1°, con
+s = 1 y la híbrida con s_orden = 0.5. Es el valor que imprime la consola de
+Debug; el panel usa pasos de 2°.
+
+| Escena | Global | Por objeto | Híbrida |
+|---|---|---|---|
+| pasillo | ±7° | ±7° | ±7° |
+| prueba | ±9° | ±5° | ±9° |
+| cubo | ±9° | ±10° | ±10° |
+| calle | ±8° | ±4° | −9° / +8° |
+| esfera | ±9° | ±10° | ±12° |
+| cara | ±11° | sin ilusión | ±14° |
+
+- **Moviendo la cabeza:** si el visor se traslada paralelo a la pieza en vez
+  de orbitar, el pasillo aguanta un grado más (±8°).
+- **La cara en Por objeto:** con esta estrategia la cara no produce ilusión,
+  porque θ′ sale con el mismo signo que θ y la escena no te sigue.
+  θ_max solo cuenta como ilusión cuando θ′/θ < 0.
+
+**Huecos (oclusión original).** Es el % de la pieza en pantalla que C nunca
+vio.
+
+| Escena | θ = 10° | θ = 20° | θ = 30° | 20° con capas por objeto |
+|---|---|---|---|---|
+| cubo | 1.6 % | 3.1 % | 4.6 % | 0.0 % |
+| esfera | 3.9 % | 7.8 % | 12.0 % | 0.0 % |
+| calle | 6.2 % | 10.9 % | 12.8 % | 0.2 % |
+
+**Sobre la percepción.** La literatura mide la ruptura de la ilusión con
+personas como una distancia crítica, no como un ángulo. Rogers y Gyani
+(2010) reportan unos 85 cm para dos reverspectivas, citado en Galmonte et
+al. (2021). Encuentran además que la perspectiva domina sobre la disparidad
+binocular. Medir θ_max perceptual con personas queda fuera del alcance de
+este proyecto. La app trae la herramienta para ese estudio (⌘E, R27).
 
 ## Qué hay de nuevo en v0.6: oclusión y huecos
 
@@ -168,9 +212,10 @@ docs/literate/compilar.sh
 - **Inspector:** Inversión (`s`), Oclusión (física u original, huecos,
   capas por objeto), Medidor de ilusión (error, θ_max, umbral y curva) y
   Capas (G0, G1 y sus fugas, planos, rayos de C).
-- **Experimento** (⌘E) y **Registrar ruptura** (⌘R): anotan en
-  `respuestas.txt` dónde dijo una persona que se rompió la ilusión, al lado
-  del θ_max que predice el medidor. Protocolo en la bitácora (R27).
+- **Experimento** (⌘E) y **Registrar ruptura** (⌘R): herramienta lista para
+  un estudio con personas. Anotan en `respuestas.txt` dónde dice alguien
+  que se rompió la ilusión, al lado del θ_max que predice el medidor.
+  Protocolo en la bitácora (R27).
 - **Ayuda → Autoprueba…** (⇧⌘A): los chequeos de arranque y los pivotes de
   la escena, en una ventana aparte.
 
@@ -192,6 +237,18 @@ Los requisitos de cada release están en `docs/` (v0.4:
 `docs/reverspective-lab-requisitos-v0.4.md`). La bitácora tiene una entrada por hito y, al final, el guion de la demo. El
 documento literate (`docs/literate/reverspective-v0.3.tex`) explica todo el
 código de v0.3 en orden de lectura, citado de los archivos reales.
+
+## Referencias
+
+- Galmonte, A., et al. (2021). Further Empirical Evidence on Patrick
+  Hughes' Reverspectives: A Pilot Study. *Vision*, 5(1), 2.
+  <https://doi.org/10.3390/vision5010002>
+- Rogers, B., y Gyani, A. (2010). Binocular disparities, motion parallax
+  and geometric perspective in Patrick Hughes's 'Reverspectives'.
+  *Perception*.
+- Casiez, G., Roussel, N., y Vogel, D. (2012). 1€ Filter: A Simple
+  Speed-based Low-pass Filter for Noisy Input in Interactive Systems. CHI
+  2012 (el suavizado de la cabeza, `Core/FiltroUnEuro.swift`).
 
 ## Créditos de las texturas
 
