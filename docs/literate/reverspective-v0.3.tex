@@ -68,6 +68,10 @@
 % `\lpcom` lo pone fragmentos.swift alrededor de los caracteres no ASCII que
 % caen dentro de un comentario, para que tengan el estilo del comentario.
 \newcommand{\lpcom}[1]{{\color{comentario}\itshape #1}}
+% Menlo no tiene ℓ (U+2113), que sale en los comentarios de la homografía:
+% se vuelve activa y se dibuja con la ℓ de las matemáticas.
+\catcode`\ℓ=\active
+\protected\defℓ{\ensuremath{\ell}}
 \lstset{
   basicstyle=\ttfamily\footnotesize,
   keywordstyle=\color{clave}\bfseries,
@@ -133,9 +137,10 @@
 \begin{titlepage}
   \centering\sffamily
   \vspace*{5cm}
-  {\Huge\bfseries ReverspectiveLab v0.3\par}
+  {\Huge\bfseries ReverspectiveLab v0.6\par}
   \vspace{0.6cm}
-  {\Large El efecto base de Hughes: texturas, pasillo e inversión por $1/z$\par}
+  {\Large El efecto base de Hughes: texturas, pasillo e inversión por $1/z$;\\
+   la homografía G0\,$\to$\,G1, el medidor de ilusión y la oclusión\par}
   \vspace{1.2cm}
   {\large Documento \emph{literate programming}: el código del release explicado\\ en orden de lectura\par}
   \vfill
@@ -150,7 +155,12 @@
 \chapter{Cómo leer este documento}
 \label{cap:leer}
 
-Este documento reemplaza la lectura del \emph{diff} de v0.3. Cada bloque de
+Este documento nació para v0.3 y se actualizó en v0.6: los capítulos
+R11 a R14 describen v0.3 (la rejilla), y los dos últimos capítulos de
+contenido, la malla G1 de v0.4 (capítulo~\ref{cap:g0g1}) y la oclusión de
+v0.6 (capítulo~\ref{cap:oclusion}). Lo demás de v0.4 y v0.5 (interfaz,
+estrategias en el panel, cámara) está en \archivo{docs/BITACORA.md}.
+El documento reemplaza la lectura del \emph{diff}. Cada bloque de
 código que aparece aquí está citado \textbf{del archivo real}: arriba a la
 derecha de cada listado dice de qué archivo sale y en qué líneas está. Si el
 código cambia, el documento cambia con él al volver a compilarlo
@@ -1236,6 +1246,160 @@ La autoprueba nueva, en el \codigo{Renderer} (solo en Debug):
 \fragmento{autoprueba-1z}
 
 % ======================================================================
+\chapter{G0\,\texorpdfstring{$\to$}{->}\,G1: homografía, malla y medidor (v0.4)}
+\label{cap:g0g1}
+
+Desde v0.4 la pieza ya no es la rejilla de v0.3, que solo podía mostrar lo
+que C fotografió desde una malla de $N\times N$ puntos. Ahora es la propia
+geometría de la escena (G0) llevada a una geometría nueva (G1) por una
+transformación proyectiva con centro en C. Este capítulo cuenta las tres
+piezas que la hacen funcionar: la fórmula, el shader que la aplica y el
+medidor que dice cuánto aguanta la ilusión.
+
+\section{La homografía}
+
+Con $Y = X - C$ (el punto visto desde C), la transformación es
+\[
+  X' = C + \frac{Y}{q}, \qquad q = \ell\cdot Y + m .
+\]
+Dos propiedades salen de mirar la fórmula:
+
+\begin{itemize}
+  \item \textbf{Los rayos de C quedan fijos.} $X' - C$ es $Y$ multiplicado
+    por un número, así que $X'$ está en el mismo rayo que $X$. Desde C, G1
+    se ve idéntica a G0: es el invariante de toda la app.
+  \item \textbf{Hay un plano que no se mueve.} Con un plano pivote escrito
+    como $n\cdot Y = 1$, la estrategia global toma $\ell = (1+s)\,n$ y
+    $m = -s$. En el plano, $q = (1+s) - s = 1$ y $X' = X$. Delante del
+    plano ($n\cdot Y < 1$) $q < 1$ y el punto se aleja; detrás, se acerca. Con
+    $s = 1$ el orden a lo largo de cada rayo se invierte: es la
+    reverspectiva. Con $s = 0$, $q = n\cdot Y$ y todo cae sobre el plano: un
+    cuadro plano. Con $s = -1$, $q = 1$: la identidad.
+\end{itemize}
+
+En $1/z$ la cuenta es la misma: $1/z' = A - s/z$ es afín en $1/z$, y eso
+equivale a $q = A\,z - s$. Por eso la inversión de R14 era ya una
+homografía, y las estrategias por objeto e híbrida (R26) son una
+homografía por objeto, con su propia $\ell$.
+
+\fragmento{plano-pivote}
+
+\fragmento{homografia}
+
+\begin{conceptos}
+  \concepto{homografia}{Homografía} Una transformación lineal en
+    coordenadas homogéneas $(x, y, z, w)$, seguida de dividir por $w$. Lleva
+    rectas a rectas y planos a planos; puede llevar puntos al infinito y
+    traerlos de vuelta.
+  \concepto{coord-homogeneas}{Coordenadas homogéneas} Un punto 3D con una
+    cuarta coordenada: $(x, y, z, w)$ representa $(x/w, y/w, z/w)$. Con
+    $w = 0$ es una dirección (un punto del infinito). Así un cociente como
+    $Y/q$ se vuelve una multiplicación por matriz.
+  \concepto{punto-fuga-fisico}{Punto de fuga físico} El infinito de G0 en
+    la dirección $d$ cae en G1 en un punto real, $C + d/(\ell\cdot d)$. Es la
+    punta de la pirámide del pasillo invertido.
+\end{conceptos}
+
+\begin{comprobar}
+\begin{itemize}
+  \item \codigo{swift test}: \archivo{HomografiaTests.swift} comprueba que
+    la homografía global da lo mismo que la inversión de R14 en $1/z$:
+\end{itemize}
+\end{comprobar}
+
+\fragmento{prueba-homografia-igual-r14}
+
+\section{La malla: la homografía en el vertex shader}
+
+\archivo{PiezaMalla.swift} dibuja la escena con sus mismos vértices,
+texturas y materiales; lo único nuevo es la matriz de la homografía, que el
+vertex shader aplica a cada vértice. La clave es \textbf{no dividir por
+$q$}: el vértice se entrega homogéneo y la GPU divide después de
+interpolar. Así la textura queda bien puesta y los triángulos que cruzan el
+plano que se va al infinito se recortan solos.
+
+\fragmento{vs-malla}
+
+\fragmento{malla-dibujar}
+
+Cada objeto sube su propia homografía antes de dibujarse
+(\codigo{subirHomografia}); con la estrategia global todas son iguales. El
+\emph{cull mode} se apaga porque H puede voltear el sentido de los
+triángulos vistos desde el visor.
+
+\begin{conceptos}
+  \concepto{interpolacion-perspectiva}{Interpolación en el espacio de recorte}
+    La GPU interpola los atributos (UV, normales) antes de dividir por $w$,
+    y luego corrige la perspectiva. Si la posición llega homogénea, la
+    interpolación es lineal en G0, que es lo correcto.
+  \concepto{cull}{\emph{Culling}} Descartar los triángulos que dan la
+    espalda a la cámara según el orden de sus vértices. Una homografía con
+    $q < 0$ en parte de la escena voltea ese orden.
+\end{conceptos}
+
+\begin{comprobar}
+\begin{itemize}
+  \item La autoprueba (\codigo{-configuration Debug}) compara la malla vista
+    desde C con la foto de color: tiene que dar lo mismo, en las seis
+    escenas.
+  \item Al lanzar la app con \codigo{-{}-sin-correccion-q}, el shader divide
+    por $q$ y la textura se ve torcida dentro de cada triángulo.
+\end{itemize}
+\end{comprobar}
+
+\section{El medidor de ilusión}
+
+Un visor en otro punto ve la pieza G1. La pregunta es si lo que ve es una
+foto \emph{coherente} de G0: si existe un observador rígido, con el mismo
+ojo, que desde algún lugar C$'$ vea exactamente esa imagen de G0. El medidor
+lo busca. Toma puntos de G0 que ve C, los lleva a G1, los proyecta desde el
+visor y ajusta la pose de un ojo (6 grados de libertad) que, mirando G0,
+reproduzca esos píxeles. Es un problema PnP, resuelto con Gauss-Newton
+amortiguado.
+
+\fragmento{medir}
+
+\fragmento{ajustar-pose}
+
+Salen tres números:
+\begin{description}
+  \item[$\theta'$] dónde cree estar el observador, como ángulo alrededor de
+    P. Si tiene signo contrario a $\theta$, la escena ``sigue'' al visor: es
+    la ilusión.
+  \item[El error] lo que ningún observador rígido explica, en grados de
+    ángulo visual. Es 0 en C y crece al alejarse.
+  \item[$\theta_\text{máx}$] el primer $|\theta|$ en que el error pasa un
+    umbral (1° en la tabla del README). Es una predicción geométrica, no
+    perceptual: calibrar el umbral necesitaría personas, y eso quedó fuera
+    del alcance.
+\end{description}
+
+\begin{conceptos}
+  \concepto{pnp}{PnP} \emph{Perspective-n-Point}: encontrar la pose de una
+    cámara a partir de puntos 3D conocidos y de dónde caen en la imagen.
+  \concepto{gauss-newton}{Gauss-Newton amortiguado} Mejorar una solución
+    linealizando los residuos con su jacobiano y resolviendo
+    $(J^\top J + \lambda D)\,\delta = -J^\top r$. Si el paso no baja el error,
+    se sube $\lambda$ y el paso se acorta (Levenberg-Marquardt).
+\end{conceptos}
+
+\begin{comprobar}
+\begin{itemize}
+  \item \codigo{swift test}: en el pasillo con $s = 1$, $\theta'$ tiene el
+    signo contrario a $\theta$ y el error crece con $|\theta|$:
+\end{itemize}
+\end{comprobar}
+
+\fragmento{prueba-te-sigue}
+
+\begin{itemize}
+  \item Con $s = 1$, orbitando en pasos de 1°, el pasillo aguanta
+    $\pm7^\circ$ con las tres estrategias, y $\pm8^\circ$ si el visor se
+    traslada en vez de orbitar. La tabla completa está en el README,
+    sección ``Resultados''.
+\end{itemize}
+
+% ======================================================================
 \chapter{Oclusión original y capas (v0.6)}
 \label{cap:oclusion}
 
@@ -1398,31 +1562,36 @@ atajos (\codigo{MapaAtajos}), el piso de la escena de prueba comentado, un
 \chapter{Pendientes para Santiago}
 \label{cap:pendientes}
 
+Actualizado en v0.6. Lo que pedía la versión de v0.3 ya está hecho: la demo
+se probó a mano, los tags \codigo{v0.3.0} a \codigo{v0.6.0} existen, el
+catálogo tiene escenas con varios objetos (prueba, cubo, calle, esfera,
+cara) para comparar estrategias, y la escena se cambia en vivo desde la
+barra de herramientas. Queda:
+
 \begin{enumerate}
   \item \textbf{Revisar Ito et al.\ (2013)} (\emph{Modeling of reverse
     perspective objects}, en las notas de investigación de \archivo{docs/})
-    antes de presentar la inversión en $1/z$ como aporte propio. Generan
-    reverspectivas desde modelos poligonales y es probable que inviertan en
-    profundidad, no en distancia radial. Si lo hacen, el aporte de v0.3 es
-    compararla con la radial dentro del mismo pipeline, no la idea.
-  \item \textbf{Probar la demo a mano} (la lista está en la bitácora,
-    ``Cómo correr la demo''). Lo que no se pudo comprobar de forma
-    automática: que el piso no haga moiré al orbitar despacio, y que la
-    ilusión del pasillo ``que sigue al observador'' se sienta como en los
-    videos de Hughes con $1/z$.
-  \item \textbf{Crear el tag} después de esa prueba, con el comando de la
-    bitácora (al final de la entrada de R15). No se creó ni se hizo push.
+    antes de presentar la inversión en $1/z$ o la homografía como aporte
+    propio. Si ya invierten en profundidad, el aporte es la comparación
+    dentro del mismo pipeline y el medidor, no la idea.
+  \item \textbf{$\theta_\text{máx}$ con personas.} El medidor da la
+    predicción geométrica con un umbral de 1° que nadie calibró. El estudio
+    perceptual quedó fuera del alcance; la herramienta (ventana Experimento,
+    Cmd+E) está lista y escribe \archivo{respuestas.txt}. Al tener datos: comparar
+    el ángulo de ruptura con el predicho, contar solo $\theta'/\theta < 0$
+    como ilusión y recordar que $\theta$ es del visor (en Pieza, con la
+    cabeza, tiene el signo contrario).
+  \item \textbf{La cara con ``Por objeto'' no es ilusión}: $\theta'$ sale
+    con el mismo signo que $\theta$. Explicarlo en la presentación o dejarlo
+    como resultado negativo.
+  \item \textbf{Otras funciones G0\,$\to$\,G1}, como el suelo que se va
+    hacia atrás. La homografía por objeto ya acepta otra $\ell$ por objeto;
+    una función nueva es otro constructor.
+  \item \textbf{El tag \codigo{v0.3.0}} es anotado en local y ligero en
+    GitHub (apuntan a objetos distintos). No afecta la Release; se puede
+    dejar así.
   \item \textbf{Borrar el respaldo de R10} cuando ya no haga falta:
     \codigo{git stash list} y \codigo{git stash drop}.
-  \item \textbf{Volver al plan del proyecto}: meter objetos dentro del pasillo
-    (una caja o una esfera en el piso) y comparar las tres estrategias en los
-    dos espacios. Con un solo objeto no hay nada que comparar. El catálogo
-    lo hace fácil: una escena nueva es un caso más, con sus
-    \codigo{chequeosEsperados}. Ojo con la restricción de
-    la sección~\ref{sec:cerca-peligroso}: un objeto cerca de C, en $1/z$,
-    puede quedar por debajo de $D/2$.
-  \item \textbf{Cambiar de escena en vivo} sigue fuera de alcance: hay que
-    volver a tomar las fotos y reconstruir la pieza.
 \end{enumerate}
 
 % ======================================================================
